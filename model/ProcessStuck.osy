@@ -1,0 +1,19 @@
+namespace Osysharp.Processes;
+
+/// ⭐ A RUN HAS BEEN WHERE IT IS FOR LONGER THAN ITS PROCESS ALLOWS (`Process.StuckAfter`). Raised once for each
+/// stay — when the run moves and gets stuck again, it is said again. Hear it to tell somebody:
+///
+///     [On] void TellTheOffice(ProcessStuck e) { Notify(OfficeLead(), "A run of " + e.Workflow + " has been at " + e.State + " since " + e.Since); }
+///
+/// The kit asks every `ProcessesSetup.StuckCheckEvery` (half an hour; zero: never, and nothing is raised).
+[Event("A process run is stuck")]
+public sealed class ProcessStuck {
+  /// The kit's row for the run — what `ProcessRunView.Read(e.Run.Id)` and the run's page take.
+  public ProcessRun Run;
+  public string Workflow = "";
+  /// The state it is stuck in, by name, and since when.
+  public string State = "";
+  public DateTime Since;
+  /// The id of the row the run is about.
+  public Guid? Item;
+}

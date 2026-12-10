@@ -1,0 +1,15 @@
+namespace Osysharp.Processes;
+
+/// What a run has spent on models, and what it may.
+public class ProcessCost {
+  /// Whoever is looking may read what models cost. False: nothing below is filled in.
+  public bool Known = false;
+  /// Spent by this run, in US dollars — every model call made in it, and every call of the agent work it gave.
+  public decimal Spent = 0;
+  /// The same with the runs it started, and theirs.
+  public decimal SpentWithStarted = 0;
+  /// The limit set for each run of this process, or for this run alone. Null: none.
+  public decimal? Limit;
+  /// In words: "$0.04 of $2.00", "$0.04", "$0.31 with the runs it started".
+  public string Words = "";
+}

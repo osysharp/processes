@@ -1,0 +1,30 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+
+/// ⭐ A PROCESS: one of the app's workflows, named for the people who follow it. Write `Process<T>` — this is what
+/// the kit holds each one as.
+public class ProcessBase {
+  /// What people call it: "Supplier onboarding".
+  public virtual string Name => "";
+  /// The workflow, by its own name — what `workflow Onboarding { … }` declares.
+  public virtual string Workflow => "";
+  /// What it is for, in a sentence. Shown under its name.
+  public virtual string Purpose => "";
+  /// Its shape — `Onboarding.Graph`. What a run is drawn on.
+  public virtual WorkflowGraph Graph => new WorkflowGraph();
+  /// How long a run may sit in one state before the list calls it stuck and the app is told (`ProcessStuck`).
+  /// Null: never by time alone.
+  public virtual TimeSpan? StuckAfter => null;
+
+  /// What the run about `item` is called, as whoever is looking may read it. Null: the row is not theirs to read.
+  public virtual string? TitleOfId(Guid item) { return null; }
+  /// What happened to the run about `item`, oldest first.
+  public virtual List<WorkflowAuditEntry> HistoryOfId(Guid item) { return []; }
+
+  /// The process a workflow is, by the workflow's name. Null: the app has not named it one.
+  internal static ProcessBase? ForWorkflow(string workflow) {
+    foreach (var p in App.Setting<ProcessesSetup>().Processes) { if (p.Workflow == workflow) { return p; } }
+    return null;
+  }
+}

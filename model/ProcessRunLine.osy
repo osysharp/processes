@@ -1,0 +1,30 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Ui;
+
+// The list: every run of the app's processes, narrowed by process, by where runs stand and by what they are called.
+
+/// One run, as a line of the list.
+[Composable]
+public component ProcessRunLine(ProcessRunCard run, Action<Guid>? opened = null) {
+  action Open() { if (opened != null) { opened(run.Id); } }
+  render {
+    Row(gap: 4, px: 4, py: 3, align: Align.Start, wrap: Wrapping.Wrap, label: run.Readable ? run.Title : "A run that is not yours to see") {
+      Stack(gap: 1, grow: 1, minW: "min(100%, 16rem)") {
+        if (run.Readable && run.Href != "") { TextLink(run.Title == "" ? run.Process : run.Title, to: run.Href); }
+        if (run.Readable && run.Href == "") { Button(run.Title == "" ? run.Process : run.Title, onPress: Open, tone: Tone.Ghost, size: Size.Sm); }
+        if (!run.Readable) { Text("Not yours to see", fontSize: FontSize.Body, color: Colors.TextMuted); }
+        Text(run.Process + " · started " + run.Started, fontSize: FontSize.Caption, color: Colors.TextMuted);
+        if (run.Stuck) { Text(run.StuckWhy, fontSize: FontSize.Label, color: Colors.Danger.Text, lineHeight: "1.45", maxW: "56ch"); }
+      }
+      Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+        if (run.StateLabel != "") { Badge(run.StateLabel, tone: ProcessLook.StatusTone(run.Status)); }
+        if (run.Stuck) { Badge("Stuck", tone: Tone.Danger); }
+      }
+      Stack(gap: 1, minW: "7rem", align: Align.End) {
+        Text(run.Status == ProcessStatus.Running ? run.Age + " so far" : "ran " + run.Age, fontSize: FontSize.Label, color: Colors.TextSecondary);
+        if (run.Cost != "") { Text(run.Cost, fontSize: FontSize.Label, color: Colors.TextMuted, fontFamily: Font.Mono); }
+      }
+    }
+  }
+}

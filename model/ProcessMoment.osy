@@ -1,0 +1,13 @@
+namespace Osysharp.Processes;
+
+/// One thing that happened to a run.
+public class ProcessMoment {
+  public DateTime At;
+  /// When, as a person reads it: "3 Mar 2031, 09:12".
+  public string When = "";
+  public string Said = "";
+  public ProcessNoteTone Tone = ProcessNoteTone.Plain;
+  /// What it is about, for the page to open — "AgentTask" and the receipt's id; "" and null for nothing.
+  public string SubjectKind = "";
+  public Guid? Subject;
+}

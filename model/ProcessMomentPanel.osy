@@ -1,0 +1,11 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+
+// One run, for somebody who was not there: where it is, the path it took, each state it was in and for how long,
+// what happened there, what it cost and what it started.
+
+/// ⭐ WHAT A LINE OF A RUN IS ABOUT, OPENED IN PLACE. A kit that records its own steps on a run (`ProcessRun.Relay`,
+/// with a `SubjectKind` and a `Subject`) contributes what opening one shows — `Osysharp.Agents.Processes` shows an
+/// agent's piece of work for the kind "AgentTask". A contribution draws nothing for a kind that is not its own.
+[Slot] public abstract component ProcessMomentPanel(string kind, Guid subject);

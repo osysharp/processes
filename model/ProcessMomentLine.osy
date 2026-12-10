@@ -1,0 +1,34 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Ui;
+
+/// One thing that happened, as a line under the state it happened in. A line that names what it is about opens it
+/// in place.
+[Composable]
+public component ProcessMomentLine(ProcessMoment moment) {
+  bool open = false;
+  action Toggle() { open = !open; }
+  render {
+    Stack(gap: 2, py: 2) {
+      Row(gap: 3, align: Align.Start) {
+        Box(w: "8px", h: "8px", mt: "0.45rem", rounded: Radius.Circle, shrink: 0,
+            bg: moment.Tone == ProcessNoteTone.Done ? Colors.Success.Default : moment.Tone == ProcessNoteTone.Problem ? Colors.Danger.Default
+              : moment.Tone == ProcessNoteTone.Waiting ? Colors.Warning.Default : Colors.Border);
+        Stack(gap: 1, grow: 1, minW: "0") {
+          if (moment.Tone == ProcessNoteTone.Problem) { Text(moment.Said, fontSize: FontSize.Body, lineHeight: "1.5", maxW: "68ch", color: Colors.Danger.Text); }
+          if (moment.Tone != ProcessNoteTone.Problem) { Text(moment.Said, fontSize: FontSize.Body, lineHeight: "1.5", maxW: "68ch"); }
+          Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap) {
+            Text(moment.When, fontSize: FontSize.Caption, color: Colors.TextMuted);
+            if (moment.Tone != ProcessNoteTone.Plain) { Badge(moment.Tone.Label, tone: ProcessLook.MomentTone(moment.Tone)); }
+            if (moment.Subject != null) { Button(open ? "Close" : "Open", onPress: Toggle, size: Size.Sm, tone: Tone.Ghost, announceAs: (open ? "Close: " : "Open: ") + moment.Said); }
+          }
+        }
+      }
+      if (open && moment.Subject != null) {
+        Stack(gap: 0, ml: 5, pl: 4, borderLW: 2, border: Colors.Border, label: "Opened step") {
+          ProcessMomentPanel(moment.SubjectKind, moment.Subject!);
+        }
+      }
+    }
+  }
+}

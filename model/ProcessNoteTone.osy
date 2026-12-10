@@ -1,0 +1,13 @@
+namespace Osysharp.Processes;
+
+/// How a line about a run reads. ⚠ Appended, never inserted: an enum is stored by position.
+public enum ProcessNoteTone {
+  /// Something happened.
+  [Label("Note")] Plain,
+  /// Something is waited for.
+  [Label("Waiting")] Waiting,
+  /// Something was finished.
+  [Label("Done")] Done,
+  /// Something went wrong.
+  [Label("Problem")] Problem,
+}

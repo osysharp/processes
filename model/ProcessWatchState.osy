@@ -1,0 +1,7 @@
+namespace Osysharp.Processes;
+
+/// Whether the clock that asks runs. ⚠ Appended, never inserted.
+public enum ProcessWatchState {
+  [Label("Asking")] Watching,
+  [Label("Stopped")] Stopped,
+}

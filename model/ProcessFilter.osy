@@ -1,0 +1,11 @@
+namespace Osysharp.Processes;
+
+/// What the list is narrowed to.
+public class ProcessFilter {
+  /// A workflow's name; "": every process.
+  public string Workflow = "";
+  /// "running", "ended", "stuck"; "": all.
+  public string Show = "";
+  /// Part of a run's title.
+  public string Search = "";
+}

@@ -1,0 +1,7 @@
+namespace Osysharp.Processes;
+
+/// One process, for the list's filter.
+public class ProcessChoice {
+  public string Workflow = "";
+  public string Name = "";
+}

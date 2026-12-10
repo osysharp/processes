@@ -1,0 +1,48 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Ui;
+
+/// What happened to a run: each state it was in, in order, when it got there and how long it stayed, with what
+/// happened there — narrowed to the whole run, the steps other kits recorded, or what went wrong.
+[Composable]
+public component ProcessRunHistory(ProcessRunView view) {
+  string only = "";
+  action Everything() { only = ""; }
+  action Steps() { only = "steps"; }
+  action Problems() { only = "problems"; }
+  render {
+    Stack(gap: 3, label: "What happened") {
+      Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap) {
+        Text("What happened", fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold);
+        Spacer();
+        Tabs {
+          Tab("The whole run", selected: only == "", onPress: Everything);
+          Tab("Steps", selected: only == "steps", onPress: Steps);
+          Tab("Problems", selected: only == "problems", onPress: Problems);
+        }
+      }
+      Stack(gap: 0) {
+        foreach (var stay in view.Stays) {
+          Row(gap: 4, align: Align.Start, py: 3, borderTW: stay.Number == 1 ? 0 : 1, border: Colors.Border, label: "State " + stay.Number.ToString() + ", " + stay.Label) {
+            Text(stay.Number.ToString(), fontSize: FontSize.Label, color: Colors.TextMuted, fontFamily: Font.Mono, minW: "1.5rem", pt: "0.15rem");
+            Stack(gap: 1, grow: 1, minW: "0") {
+              Row(gap: 3, align: Align.Baseline, wrap: Wrapping.Wrap) {
+                Text(stay.Label, fontSize: FontSize.Body, fontWeight: FontWeight.Semibold);
+                if (stay.Current) { Badge("Now", tone: Tone.Primary); }
+                Spacer();
+                Text(stay.Entered + (stay.Lasted == "" ? "" : stay.Current ? " · " + stay.Lasted + " so far" : " · " + stay.Lasted),
+                     fontSize: FontSize.Caption, color: Colors.TextMuted);
+              }
+              foreach (var m in stay.Moments) {
+                if (ProcessLook.Shown(m, only)) { ProcessMomentLine(m); }
+              }
+              if (stay.Moments.Count(m => ProcessLook.Shown(m, only)) == 0) {
+                Text(only == "" ? "Nothing was recorded here." : only == "steps" ? "No step was recorded here." : "No problem here.", fontSize: FontSize.Label, color: Colors.TextMuted, py: 1);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

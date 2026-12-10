@@ -1,0 +1,8 @@
+namespace Osysharp.Processes;
+
+// What the kit keeps of a run: that it exists — which workflow, about which row —, where the engine last said it
+// stands, and the lines said about it. How it got there is the workflow's own history, read when somebody looks.
+
+/// Who deletes what the kit keeps of a run — its notes, and that it was seen. Nobody, until the app says:
+/// `policy ErasesProcessRecords => IsRecordsClerk;`.
+virtual policy ErasesProcessRecords => false;

@@ -1,0 +1,30 @@
+namespace Osysharp.Processes;
+
+/// Everything the list page shows.
+public class ProcessBoard {
+  public List<ProcessChoice> Processes = [];
+  public List<ProcessRunCard> Runs = [];
+  /// How many runs the kit knows in all, before the filter.
+  public int Total = 0;
+
+  /// ⭐ THE RUNS OF THE APP'S PROCESSES, newest first, narrowed by `filter` — at most `most` of them.
+  [Server, Authorize(FollowsProcesses)]
+  public static ProcessBoard Now(ProcessFilter filter, int most = 50) {
+    var board = new ProcessBoard { Total = ProcessRun.Count() };
+    foreach (var p in App.Setting<ProcessesSetup>().Processes) { board.Processes.Add(new ProcessChoice { Workflow = p.Workflow, Name = p.Name }); }
+    var rows = filter.Workflow == ""
+      ? ProcessRun.OrderByDescending(r => r.SeenAt).Take(200).ToList()
+      : ProcessRun.Where(r => r.Workflow == filter.Workflow).OrderByDescending(r => r.SeenAt).Take(200).ToList();
+    var search = filter.Search.Trim().ToLower();
+    foreach (var run in rows) {
+      if (board.Runs.Count >= most) { break; }
+      var card = run.Described(true);
+      if (filter.Show == "running" && card.Status != ProcessStatus.Running) { continue; }
+      if (filter.Show == "ended" && card.Status == ProcessStatus.Running) { continue; }
+      if (filter.Show == "stuck" && !card.Stuck) { continue; }
+      if (search != "" && !card.Title.ToLower().Contains(search) && !card.Process.ToLower().Contains(search)) { continue; }
+      board.Runs.Add(card);
+    }
+    return board;
+  }
+}

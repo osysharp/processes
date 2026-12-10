@@ -1,0 +1,6 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+
+/// ⭐ MORE ABOUT A RUN, under its history — a section each from the kits that know something of it.
+[Slot] public abstract component ProcessRunPanel(Guid run);

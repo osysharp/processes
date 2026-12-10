@@ -1,0 +1,52 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+
+/// One run, told from start to now.
+public class ProcessRunView {
+  public ProcessRunCard Card = new ProcessRunCard();
+  public string Purpose = "";
+  /// The process's shape, where the run is and where it has been — what the picture is drawn from.
+  public List<WorkflowStateInfo> States = [];
+  public List<WorkflowTransitionInfo> Transitions = [];
+  public List<string> Visited = [];
+  /// Each state it was in, in order, with what happened there.
+  public List<ProcessStay> Stays = [];
+  public ProcessCost Cost = new ProcessCost();
+  /// The run that started this one, and the runs this one started.
+  public ProcessRunCard? StartedBy;
+  public List<ProcessRunCard> Started = [];
+
+  /// ⭐ ONE RUN, told from start to now: the picture, each state it was in and for how long, what happened there, what
+  /// it cost, and the runs around it. Null when there is no such run — or whoever is looking does not follow processes.
+  ///
+  /// What the run is ABOUT is read as whoever is looking: a run whose row they may not read comes back with
+  /// `Card.Readable` false, no title and none of its workflow's history — the lines kits recorded for it, its cost and
+  /// its place are still there.
+  [Server, Authorize(FollowsProcesses)]
+  public static ProcessRunView? Read(Guid id) {
+    var run = ProcessRun.FirstOrDefault(r => r.Id == id);
+    if (run == null) { return null; }
+    var process = ProcessBase.ForWorkflow(run!.Workflow);
+    var title = process == null || run!.Item == null ? "" : process!.TitleOfId(run!.Item!);
+    var history = title == null ? [] : run!.History(process);
+    List<ProcessNote> notes = title == null ? [] : run!.Notes();
+    var view = new ProcessRunView { Purpose = process == null ? "" : process!.Purpose };
+    view.Stays = run!.Stays(process, history, notes);
+    view.Card = run!.Card(view.Stays, process, title, ProcessRun.EndedInAFault(history));
+    if (title == null) { view.Stays = []; }
+    if (process != null && title != null) {
+      view.States = process!.Graph.States.ToList();
+      view.Transitions = process!.Graph.Transitions.ToList();
+    }
+    foreach (var stay in view.Stays) { if (stay.State != "" && !view.Visited.Contains(stay.State)) { view.Visited.Add(stay.State); } }
+    view.Cost = run!.Cost();
+    view.Card.Cost = view.Cost.Words;
+    if (run!.Starter != null) {
+      var parent = ProcessRun.FirstOrDefault(r => r.Run == run!.Starter);
+      if (parent != null) { view.StartedBy = parent!.Described(false); }
+    }
+    foreach (var child in ProcessRun.Where(r => r.Starter == run!.Run).OrderBy(r => r.SeenAt).ToList()) { view.Started.Add(child.Described(true)); }
+    return view;
+  }
+}

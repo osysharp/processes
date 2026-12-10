@@ -1,0 +1,46 @@
+namespace Osysharp.Processes;
+
+/// ⭐ ONE LINE SAID ABOUT A RUN, in the state it was in: by the process itself (`ThisRun.Note`), or by a kit that
+/// records its own steps there — an agent's work, by `Osysharp.Agents.Processes`. A line can name what it is about
+/// (`SubjectKind` and `Subject`), which a page can open.
+///
+/// Written by this package alone, and never changed.
+public entity ProcessNote {
+  [Required, Immutable, Index] ProcessRun Run;
+  [Immutable, MaxLength(200)] string State = "";
+  [Immutable] DateTime At = DateTime.UtcNow;
+  /// Its place among the lines of its run, in the order they were recorded — what tells two lines of one instant apart.
+  [Immutable] int Seq = 0;
+  [MaxLength(600), Classification(Personal.Content)] string Said = "";
+  [Immutable] ProcessNoteTone Tone = ProcessNoteTone.Plain;
+  [Immutable, MaxLength(80)] string SubjectKind = "";
+  [Immutable] Guid? Subject;
+
+  security {
+    allow read when FollowsProcesses || ErasesProcessRecords;
+    allow create when IsAuthenticated;
+    deny create except via ProcessRun.Record;
+    // A line is never rewritten — except what it says about a thing that was erased, by `Retell`.
+    allow update when ErasesProcessRecords;
+    deny update Said except via Retell;
+    allow delete when ErasesProcessRecords;
+    deny delete except via ProcessRun.Forget;
+  }
+
+  /// ⭐ TELL AGAIN, IN `said`, EVERY LINE OF EVERY RUN ABOUT ONE THING — what a kit calls when the thing its lines name
+  /// was erased: a request put to somebody who asked to be forgotten. The lines keep their place, time and tone.
+  /// Answers how many.
+  [Server, Authorize(ErasesProcessRecords)]
+  public static int Retell(string subjectKind, Guid subject, string said) {
+    var n = 0;
+    foreach (var line in ProcessNote.Where(l => l.SubjectKind == subjectKind && l.Subject == subject).ToList()) {
+      line.Said = said.Length <= 600 ? said : said.Substring(0, 600);
+      n = n + 1;
+    }
+    return n;
+  }
+
+  internal ProcessMoment AsMoment() {
+    return new ProcessMoment { At = this.At, When = ProcessWords.Moment(this.At), Said = this.Said, Tone = this.Tone, SubjectKind = this.SubjectKind, Subject = this.Subject };
+  }
+}

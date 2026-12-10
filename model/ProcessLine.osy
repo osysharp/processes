@@ -1,0 +1,19 @@
+namespace Osysharp.Processes;
+
+/// A line about a run, as it is handed to the kit by code that knows which run it means.
+public class ProcessLine {
+  /// The run — `Workflow.Current.Id` where it was read — with its workflow, the row it tracks and the run that started it.
+  public Guid Run;
+  public string Workflow = "";
+  public Guid? Item;
+  public Guid? Starter;
+  /// The state the line belongs to.
+  public string State = "";
+  /// When what it says happened, when that is not now — a step that ended a moment before its line is recorded.
+  public DateTime? At;
+  public string Said = "";
+  public ProcessNoteTone Tone = ProcessNoteTone.Plain;
+  /// What the line is about, for a page to open: a kind the page knows — "AgentTask" — and its id.
+  public string SubjectKind = "";
+  public Guid? Subject;
+}

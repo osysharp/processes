@@ -40,10 +40,10 @@ Guid Submitted(string title, string by, bool embargoed = false) {
 }
 
 /// The kit's row for a film's submission, and for the clearance of its music.
-ProcessRun RunOf(Guid film) { return ProcessRunAbout("Submission", film)!; }
+ProcessRun RunOf(Guid film) { return ProcessRun.ForItem("Submission", film)!; }
 ProcessRun ClearanceRunOf(Guid film) {
   var clearance = Clearance.Single(c => c.Film.Id == film);
-  return ProcessRunAbout("MusicRights", clearance.Id)!;
+  return ProcessRun.ForItem("MusicRights", clearance.Id)!;
 }
 
 /// A programmer watches a film, and the process goes on.

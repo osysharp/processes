@@ -1,0 +1,15 @@
+namespace Osysharp.Processes;
+
+/// How this app follows its processes —
+/// `app.Processes = new ProcessesSetup { Processes = [new TakingOn()], RunPage = "/processes/{run}" };`.
+[AppSetting("Processes")]
+public class ProcessesSetup {
+  /// Every process the app has.
+  public List<ProcessBase> Processes = [];
+  /// Where the app shows one run — the route it draws `ProcessRunInspector` on, with `{run}` where the run's id goes:
+  /// "/processes/{run}". "": the list links nowhere, and tells the page which run was opened (`opened:`).
+  public string RunPage = "";
+  /// How often the kit asks which runs are stuck, to tell the app of each (`ProcessStuck`). Zero: never — the list
+  /// still marks them, and nothing is raised.
+  public TimeSpan StuckCheckEvery = TimeSpan.FromMinutes(30);
+}

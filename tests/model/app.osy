@@ -82,17 +82,17 @@ workflow Submission {
     enter {
       try {
         this.Item.Synopsis = Synopsis(this.Item.Pitch);
-        Processes.Done("Wrote the synopsis from the pitch.");
+        ThisRun.Done("Wrote the synopsis from the pitch.");
       } catch (LlmBudgetExceeded e) {
         // The synopsis is a nicety: without the money for it, a programmer watches the film all the same.
-        Processes.Problem("No synopsis was written: the money for this submission ran out.");
+        ThisRun.Problem("No synopsis was written: the money for this submission ran out.");
       }
       goto Watching;
     }
   }
   state Watching {
     subscribe Verdict(bool wanted);
-    enter { Processes.Waiting("Waiting for a programmer to watch it."); }
+    enter { ThisRun.Waiting("Waiting for a programmer to watch it."); }
     on Verdict(bool wanted) {
       when (wanted) { goto Clearing; }
       default { goto Declined; }
@@ -101,13 +101,13 @@ workflow Submission {
   state Clearing {
     enter {
       var clearance = Workflow.Once("ask-clearance", () => new Clearance { Film = this.Item });
-      Processes.Note("Asked the rights office to clear the music.");
+      ThisRun.Note("Asked the rights office to clear the music.");
       try {
         await Workflow.Run("clearance", clearance);
         goto Selected;
       } catch (WorkflowCancelled e) {
         this.Item.Note = "The music could not be cleared: " + e.Message;
-        Processes.Problem("The music could not be cleared.");
+        ThisRun.Problem("The music could not be cleared.");
         goto Declined;
       }
     }
@@ -125,7 +125,7 @@ workflow MusicRights {
   event Answer(bool cleared);
   state Asked {
     subscribe Answer(bool cleared);
-    enter { Processes.Waiting("Waiting for the rights office."); }
+    enter { ThisRun.Waiting("Waiting for the rights office."); }
     on Answer(bool cleared) {
       when (cleared) { goto Cleared; }
       default { goto Refused; }
@@ -275,7 +275,7 @@ public void PaperStamped(CustomsPaper paper) { Customs.RaiseStamp(paper); }
 public void ForgeAStanding(ProcessRun run) { run.State = "Arrived"; run.Standing = ProcessStatus.Finished; }
 
 /// The clock's question, asked by somebody signed in.
-public int AskWhatIsStuck() { return TellOfStuckRuns(DateTime.UtcNow); }
+public int AskWhatIsStuck() { return ProcessRun.TellOfStuck(DateTime.UtcNow); }
 
 /// Take a film in.
 public Film Submit(string title, string by, string pitch, bool embargoed = false) {
@@ -294,8 +294,8 @@ public void RightsAnswered(Clearance clearance, bool cleared) { MusicRights.Rais
 /// The film-maker takes a film back.
 public void TakeBack(Film film) { Submission.RaiseWithdraw(film); }
 
-/// A line said about a run from outside any run — what `Processes.Note` refuses.
-public void NoteFromAPage() { Processes.Note("Said from a page."); }
+/// A line said about a run from outside any run — what `ThisRun.Note` refuses.
+public void NoteFromAPage() { ThisRun.Note("Said from a page."); }
 
 /// A run made up by the app.
 public void ForgeARun() { new ProcessRun { Run = Guid.NewGuid(), Workflow = "Submission" }; }
@@ -305,5 +305,5 @@ public void ForgeALine(ProcessRun run) { new ProcessNote { Run = run, Said = "Th
 
 /// A line handed to the kit by somebody signed in.
 public void RelayALine(ProcessRun run) {
-  NoteOnProcessRun(new ProcessLine { Run = run.Run, Workflow = run.Workflow, Said = "The director approved it." });
+  ProcessRun.Relay(new ProcessLine { Run = run.Run, Workflow = run.Workflow, Said = "The director approved it." });
 }

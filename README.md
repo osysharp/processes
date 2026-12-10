@@ -3,7 +3,7 @@
 Every run of a business process, findable and readable by somebody who was not there.
 
 ```osy
-use Osysharp.Processes@1;
+use Osysharp.Processes@2;
 
 /// Taking a new supplier on.
 public class TakingOn : Process<Supplier> {
@@ -40,12 +40,12 @@ going, which one has sat for a week, what happened to the one a customer is call
 - **One run, from start to now.** The process drawn on a canvas with where the run is and the path it took; each
   state it was in, when it got there and how long it stayed; and under each state what happened there, in order —
   who took a step, who answered one, a reminder, a deadline that passed, a step that failed.
-- **The process speaks for itself.** `Processes.Note("Asked the register for the company.")` — and `Waiting`, `Done`,
+- **The process speaks for itself.** `ThisRun.Note("Asked the register for the company.")` — and `Waiting`, `Done`,
   `Problem` — puts a line on the run, in the state that said it.
 - **Other kits record their own steps.** A line can name what it is about, and opens in place:
   [`Osysharp.Agents.Processes`](../agents-processes) shows each piece of an agent's work that way.
 - **What a run costs, against what it may.** Every model call made in a run is charged to that run by `Osysharp.Llm`
-  itself; `SetProcessBudget("Onboarding", 2.00m)` holds each run to two dollars, and a call that would pass it is
+  itself; `ProcessBudget.Set("Onboarding", 2.00m)` holds each run to two dollars, and a call that would pass it is
   refused before it leaves.
 - **Stuck is said, not hunted for.** A process says how long a run may sit in one state (`StuckAfter`); the list
   marks the ones that have, and a run whose last step failed.
@@ -60,10 +60,10 @@ going, which one has sat for a week, what happened to the one a customer is call
 | `ProcessRunInspector(run)` | One run: where it stands, in figures, the picture, what happened state by state (the whole run, only the steps other kits recorded, only the problems), what it spent against its limit, the run that started it and the runs it started. Read-only. |
 | `ProcessRunPicture(view)` · `ProcessRunLine(card)` · `ProcessMomentLine(moment)` | The pieces, for a page of your own. |
 | `ProcessMomentPanel(kind, subject)` · `ProcessRunPanel(run)` | Slots: what a line is about, opened in place; more about a run, under its history. |
-| `ProcessRunsNow(filter, most:)` · `ProcessRunOf(id)` · `ProcessRunAbout(workflow, item)` | What the screens read. |
-| `Processes.Note / Waiting / Done / Problem(said)` · `Processes.Here()` | What a process says about its own run, from its workflow's body. |
-| `NoteOnProcessRun(line)` | A line from a kit that records its own steps on a run — for the app's own code only. |
-| `SetProcessBudget(workflow, perRun)` · `SetRunBudget(run, limit)` · `RemoveProcessBudget(workflow)` · `CostOf(run)` | What each run may spend on models, and what it has. |
+| `ProcessBoard.Now(filter, most:)` · `ProcessRunView.Read(id)` · `ProcessRun.ForItem(workflow, item)` | What the screens read. |
+| `ThisRun.Note(said)` · `ThisRun.Waiting(said)` · `ThisRun.Done(said)` · `ThisRun.Problem(said)` · `ThisRun.RowId()` | What a process says about its own run, from its workflow's body. |
+| `ProcessRun.Relay(line)` | A line from a kit that records its own steps on a run — for the app's own code only. |
+| `ProcessBudget.Set(workflow, perRun)` · `run.SetSpendLimit(limit)` · `ProcessBudget.TakeOff(workflow)` · `run.Cost()` | What each run may spend on models, and what it has. |
 
 ## Who reads what
 
@@ -103,9 +103,9 @@ osy test kits/processes/tests --pixels   # the same in a real browser, photograp
 
 ## Source and package
 
-- Package: `Osysharp.Processes` — `use Osysharp.Processes@1;`
-- Source: [`kits/processes`](.) — `model/Process.osy` (what the app says), `model/Runs.osy` (what is kept, and
-  `Processes.Note`), `model/Views.osy` (what the screens read), `model/Cost.osy`, `model/ui/Runs.osy`,
+- Package: `Osysharp.Processes` — `use Osysharp.Processes@2;`
+- Source: [`kits/processes`](.) — `model/Process.osy` (what the app says), `model/ErasesProcessRecords.osy`, `model/ProcessRun.osy`, `model/ProcessNoteTone.osy`, `model/ProcessNote.osy`, `model/ProcessLine.osy`, `model/ThisRun.osy`, `model/ProcessStuck.osy` (what is kept, and
+  `ThisRun.Note`), `model/ProcessStatus.osy`, `model/ProcessMoment.osy`, `model/ProcessStay.osy`, `model/ProcessCost.osy`, `model/ProcessRunCard.osy`, `model/ProcessRunView.osy`, `model/ProcessFilter.osy`, `model/ProcessChoice.osy`, `model/ProcessBoard.osy`, `model/ProcessWords.osy`, `model/ProcessRun.osy`, `model/ProcessNote.osy` (what the screens read), `model/ProcessBudget.osy`, `model/ProcessRun.osy`, `model/ui/Runs.osy`,
   `model/ui/Run.osy`
 - Uses `Osysharp.Workflow`, [`Osysharp.Diagrams`](../diagrams) (the picture), [`Osysharp.Llm`](../llm) (what a run
   spent), `Osysharp.Identity` and `Osysharp.Ui`.
@@ -131,7 +131,7 @@ void a_step_that_ends_badly_is_told_where_the_process_handled_it() {
     RightsAnsweredAndSettled(film, false);
   }
   runas (Noor) {
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.Equal(ProcessStatus.Stopped, view.Card.Status);
     Assert.Equal("Declined", view.Card.StateLabel);
     var clearing = view.Stays.Single(s => s.State == "Clearing");
@@ -162,11 +162,11 @@ void a_run_that_sits_too_long_is_stuck_and_the_list_finds_it() {
   runas (Noor) { Submitted("Paper Kites", "Jun Okada"); }
 
   runas (Noor) {
-    var all = ProcessRunsNow(new ProcessFilter());
+    var all = ProcessBoard.Now(new ProcessFilter());
     Assert.Equal(2, all.Total);
     Assert.Equal(["Paper Kites", "Low Tide"], all.Runs.Select(r => r.Title).ToList());        // newest first
     Assert.Equal(["Film submission", "Music clearance", "Print traffic", "Customs"], all.Processes.Select(p => p.Name).ToList());
-    var stuck = ProcessRunsNow(new ProcessFilter { Show = "stuck" });
+    var stuck = ProcessBoard.Now(new ProcessFilter { Show = "stuck" });
     Assert.Equal("Low Tide", stuck.Runs.Single().Title);
     Assert.True(stuck.Runs.Single().Stuck);
     Assert.Equal("It has been at Being watched for 6 days.", stuck.Runs.Single().StuckWhy);
@@ -195,12 +195,12 @@ void the_list_is_narrowed_by_process_by_where_runs_stand_and_by_title() {
     WatchedAndSettled(kites, false);
   }
   runas (Noor) {
-    Assert.Equal(4, ProcessRunsNow(new ProcessFilter()).Runs.Count);
-    Assert.Equal("Music of Salt Road", ProcessRunsNow(new ProcessFilter { Workflow = "MusicRights" }).Runs.Single().Title);
-    Assert.Equal("Paper Kites", ProcessRunsNow(new ProcessFilter { Show = "ended" }).Runs.Single().Title);
-    Assert.Equal(3, ProcessRunsNow(new ProcessFilter { Show = "running" }).Runs.Count);
-    Assert.Equal(["Music of Salt Road", "Salt Road"], ProcessRunsNow(new ProcessFilter { Search = "salt" }).Runs.Select(r => r.Title).OrderBy(t => t).ToList());
-    Assert.Equal(1, ProcessRunsNow(new ProcessFilter(), most: 1).Runs.Count);
+    Assert.Equal(4, ProcessBoard.Now(new ProcessFilter()).Runs.Count);
+    Assert.Equal("Music of Salt Road", ProcessBoard.Now(new ProcessFilter { Workflow = "MusicRights" }).Runs.Single().Title);
+    Assert.Equal("Paper Kites", ProcessBoard.Now(new ProcessFilter { Show = "ended" }).Runs.Single().Title);
+    Assert.Equal(3, ProcessBoard.Now(new ProcessFilter { Show = "running" }).Runs.Count);
+    Assert.Equal(["Music of Salt Road", "Salt Road"], ProcessBoard.Now(new ProcessFilter { Search = "salt" }).Runs.Select(r => r.Title).OrderBy(t => t).ToList());
+    Assert.Equal(1, ProcessBoard.Now(new ProcessFilter(), most: 1).Runs.Count);
   }
 }
 ```

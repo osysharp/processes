@@ -1,0 +1,11 @@
+namespace Osysharp.Processes;
+
+/// Tells the list when a run starts, moves or ends, so it reads the runs again. It draws nothing.
+[Composable]
+internal component ProcessRunsWatch(Action<string> changed) {
+  live var known = ProcessRun.Count();
+  live var newest = ProcessRun.Where(r => r.ChangedAt != null).OrderByDescending(r => r.ChangedAt).Take(1).ToList();
+  live var stands = known.ToString() + " " + (newest.Count == 0 ? "" : newest[0].Id.ToString() + " " + newest[0].ChangedAt.ToString());
+  on change { changed(stands); }
+  render { }
+}

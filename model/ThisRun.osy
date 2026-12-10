@@ -1,0 +1,44 @@
+namespace Osysharp.Processes;
+
+/// ⭐ WHAT A PROCESS SAYS IT DID — in its own workflow's body, or in anything the body calls.
+///
+///     state Vetting {
+///       enter {
+///         ThisRun.Note("Asked the register for " + this.Item.RegistrationNumber + ".");
+///         …
+///         if (late) { ThisRun.Problem("The register did not answer in two days."); goto Escalated; }
+///       }
+///     }
+///
+/// Each line is kept with the state the run was in when it was said, and shown there on the run's page. It is a unit
+/// of work of its own: the line is there whatever becomes of the body that said it.
+public static class ThisRun {
+  /// Something the process did.
+  public static void Note(string said) { SayHere(said, ProcessNoteTone.Plain); }
+  /// Something the process now waits for — "Waiting for the supplier's bank details."
+  public static void Waiting(string said) { SayHere(said, ProcessNoteTone.Waiting); }
+  /// Something the process finished.
+  public static void Done(string said) { SayHere(said, ProcessNoteTone.Done); }
+  /// Something that went wrong, and that the process handled or could not.
+  public static void Problem(string said) { SayHere(said, ProcessNoteTone.Problem); }
+
+  /// The run this code is in, as the kit knows it — recorded now if nothing was recorded for it before. Null outside
+  /// a workflow's run.
+  public static Guid? RowId() {
+    var run = Workflow.Current;
+    if (run == null) { return null; }
+    return ProcessRun.Record(new ProcessLine { Run = run.Id, Workflow = run.Workflow, Item = run.Item, Starter = run.Starter });
+  }
+
+  private static void SayHere(string said, ProcessNoteTone tone) {
+    var run = Workflow.Current;
+    if (run == null) {
+      throw new ValidationException("A process says what it did from its own workflow: `ThisRun.Note(…)` belongs in a state's body, or in a function that body calls.");
+    }
+    if (said.Trim() == "") { throw new ValidationException("Say what happened, in a sentence."); }
+    ProcessRun.Record(new ProcessLine {
+      Run = run.Id, Workflow = run.Workflow, Item = run.Item, Starter = run.Starter,
+      State = run.State, Said = said, Tone = tone,
+    });
+  }
+}

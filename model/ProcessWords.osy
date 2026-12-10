@@ -1,0 +1,90 @@
+// How the screens word a run: moments, spans, money and the names of workflows and states.
+namespace Osysharp.Processes;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// The words a run is told in — "3 days", "$0.42", "Taking on".
+public static class ProcessWords {
+  /// A workflow's or a state's name as words: "TakingOn" → "Taking on".
+  internal static string Worded(string name) {
+    var words = "";
+    foreach (var c in name) {
+      if (char.IsUpper(c) && words != "") { words = words + " " + char.ToLower(c); }
+      else { words = words + c; }
+    }
+    return words;
+  }
+
+  // ── words ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// A moment as a person reads it: "3 Mar 2031, 09:12".
+  internal static string Moment(DateTime at) { return at.ToString("d MMM yyyy, HH:mm"); }
+
+  /// A length of time in its two largest parts: "3 days 4 hours", "2 hours 5 minutes", "under a minute".
+  public static string Lasting(TimeSpan span) {
+    var minutes = (long)span.TotalMinutes;
+    if (minutes < 1) { return "under a minute"; }
+    var days = minutes / 1440;
+    var hours = (minutes % 1440) / 60;
+    var mins = minutes % 60;
+    if (days > 0) { return Counted(days, "day") + (hours > 0 ? " " + Counted(hours, "hour") : ""); }
+    if (hours > 0) { return Counted(hours, "hour") + (mins > 0 ? " " + Counted(mins, "minute") : ""); }
+    return Counted(mins, "minute");
+  }
+
+  private static string Counted(long n, string unit) { return n.ToString() + " " + unit + (n == 1 ? "" : "s"); }
+
+  /// US dollars as a person reads them: to the cent, or — below a cent — to four places.
+  internal static string Money(decimal dollars) { return "$" + (dollars != 0 && dollars < 0.01m ? dollars.ToString("0.0000") : dollars.ToString("0.00")); }
+
+  private static string PersonName(Guid? principal) {
+    if (principal == null) { return ""; }
+    var p = Principal.FirstOrDefault(x => x.Id == principal);
+    if (p == null) { return ""; }
+    return p!.DisplayName != "" ? p!.DisplayName : p!.Email;
+  }
+
+  internal static string LabelOf(List<WorkflowStateInfo> states, string state) {
+    foreach (var s in states) { if (s.Name == state) { return s.Label; } }
+    return Worded(state);
+  }
+
+  /// A state of a workflow as the people who follow it read it — the tracked enum member's label, when the app has
+  /// named the workflow a process; the state's own name in words otherwise.
+  public static string StateLabel(string workflow, string state) {
+    var process = ProcessBase.ForWorkflow(workflow);
+    return process == null ? Worded(state) : LabelOf(process!.Graph.States.ToList(), state);
+  }
+
+  /// What one line of a workflow's history says, in a sentence.
+  internal static string Told(WorkflowAuditEntry e, List<WorkflowStateInfo> states) {
+    var who = PersonName(e.Actor);
+    var slot = e.Slot == null || e.Slot == "" ? "" : Worded(e.Slot!).ToLower();
+    var because = e.Message == null || e.Message == "" ? "" : ": " + e.Message!;
+    if (e.Kind == AuditKind.Transitioned) { return "Moved to " + LabelOf(states, e.To ?? "") + (who == "" ? "" : ", by " + who) + "."; }
+    if (e.Kind == AuditKind.Claimed) { return (who == "" ? "Somebody" : who) + " took " + (slot == "" ? "it" : "the " + slot + " step") + "."; }
+    if (e.Kind == AuditKind.Released) { return (who == "" ? "Somebody" : who) + " let go of " + (slot == "" ? "it" : "the " + slot + " step") + "."; }
+    if (e.Kind == AuditKind.Assigned) { return (slot == "" ? "It" : "The " + slot + " step") + " was given to somebody" + because + "."; }
+    // An answer with nobody behind it was given by the app itself: something it heard, which it passed on to the run.
+    if (e.Kind == AuditKind.Deposited) { return (who == "" ? "The app itself" : who) + " answered" + (slot == "" ? "" : " the " + slot + " step") + "."; }
+    if (e.Kind == AuditKind.Refused) { return (who == "" ? "Somebody" : who) + " was refused" + because + "."; }
+    if (e.Kind == AuditKind.Reminded) { return "A reminder went out" + because + "."; }
+    if (e.Kind == AuditKind.Breached) { return "A deadline passed" + (slot == "" ? "" : " on the " + slot + " step") + because + "."; }
+    if (e.Kind == AuditKind.Held) { return "Its clock was held" + because + "."; }
+    if (e.Kind == AuditKind.Resumed) { return "Its clock went on" + because + "."; }
+    if (e.Kind == AuditKind.Retargeted) { return "Its deadline was set again" + because + "."; }
+    if (e.Kind == AuditKind.Retired) { return "A deadline was withdrawn" + because + "."; }
+    if (e.Kind == AuditKind.Cancelled) { return "It was cancelled" + (who == "" ? "" : " by " + who) + because + "."; }
+    if (e.Kind == AuditKind.Orphaned) { return "It could not go on from where it was parked, and was failed" + because + "."; }
+    if (e.Kind == AuditKind.Faulted) { return "A step failed" + because + "."; }
+    if (e.Kind == AuditKind.Imported) { return "It was brought in at this state by an import."; }
+    return e.Kind.Name + because + ".";
+  }
+
+  internal static ProcessNoteTone ToneOf(WorkflowAuditEntry e) {
+    if (e.Kind == AuditKind.Breached || e.Kind == AuditKind.Faulted || e.Kind == AuditKind.Orphaned || e.Kind == AuditKind.Refused) { return ProcessNoteTone.Problem; }
+    if (e.Kind == AuditKind.Held) { return ProcessNoteTone.Waiting; }
+    return ProcessNoteTone.Plain;
+  }
+}

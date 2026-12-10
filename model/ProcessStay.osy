@@ -1,0 +1,15 @@
+namespace Osysharp.Processes;
+
+/// One stretch a run spent in one state.
+public class ProcessStay {
+  /// Its place in the run, from 1.
+  public int Number = 0;
+  public string State = "";
+  public string Label = "";
+  public DateTime EnteredAt;
+  public string Entered = "";
+  /// How long it stayed — "3 days 4 hours" — or how long it has been there so far.
+  public string Lasted = "";
+  public bool Current = false;
+  public List<ProcessMoment> Moments = [];
+}

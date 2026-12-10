@@ -1,0 +1,304 @@
+# restructure.plan — Osysharp.Processes
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 90 declarations: 54 given a home (12 as instance members, 1 beside their type), 0 tied, 0 with no home, 36 stay.
+# names: 33 renamed, 0 need a name, 20 keep theirs.
+
+## dependents — 6 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../agents-processes                package
+../agents-processes/tests          app
+../assignments-allocations/tests   app
+../assignments-work-queues/tests   app
+../human-requests-processes        package
+../human-requests-processes/tests  app
+
+## docs — 5 pages read, 17 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/agent/guide-process.md
+../../Docs/reference/agent/processes.md
+../../Docs/reference/workflow/process-requests.md
+../../Docs/reference/workflow/processes-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/processes.md:49
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/processes.md:55
+# left untouched, does not parse as Osy#: ../../Docs/reference/agent/processes.md:60
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:24
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:27
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:48
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/process-requests.md:54
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:24
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:44
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:54
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:61
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:65
+# left untouched, does not parse as Osy#: ../../Docs/reference/workflow/processes-kit.md:68
+# left untouched, does not parse as Osy#: README.md:6
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Docs/reference/workflow/processes-kit.md:13: CostOf
+# ../../Docs/reference/workflow/processes-kit.md:13: ForgetProcessRun
+# ../../Docs/reference/workflow/processes-kit.md:13: NoteOnProcessRun
+# ../../Docs/reference/workflow/processes-kit.md:13: ProcessRunAbout
+# ../../Docs/reference/workflow/processes-kit.md:13: ProcessRunOf
+# ../../Docs/reference/workflow/processes-kit.md:13: ProcessRunsNow
+# ../../Docs/reference/workflow/processes-kit.md:13: RemoveProcessBudget
+# ../../Docs/reference/workflow/processes-kit.md:13: RunBudgetOf
+# ../../Docs/reference/workflow/processes-kit.md:13: RunSpend
+# ../../Docs/reference/workflow/processes-kit.md:13: SetProcessBudget
+# ../../Docs/reference/workflow/processes-kit.md:13: SetRunBudget
+# ../../Docs/reference/workflow/processes-kit.md:13: StateLabelOf
+# README.md:36: Told
+# model/Cost.osy:13: SetProcessBudget
+# model/Process.osy:19: Shown
+
+## homes — name, kind, home, as; why; how many references name it
+CardOf                  function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+CostOf                  function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+Counted                 function  -> ProcessWords        static              # pinned · 5 references in 1 file
+Described               function  -> ProcessRun          instance (run)      # first parameter · 3 references in 1 file
+EndedInAFault           function  -> ProcessRun          static              # pinned · 2 references in 1 file
+FollowProcessRun        function  -> ProcessRun          static              # names it most · 6 references in 2 files
+ForgetProcessRun        function  -> ProcessRun          instance (run)      # first parameter · 4 references in 2 files
+HomeOf                  function  -> ProcessRun          static              # its users · 2 references in 1 file
+IsLongProcess           function  -> ProcessLook         static              # pinned · 3 references in 1 file
+LabelOf                 function  -> ProcessWords        static              # pinned · 6 references in 2 files
+Lasting                 function  -> ProcessWords        static              # pinned · 9 references in 2 files
+Matches                 function  -> ProcessLook         static              # pinned · 3 references in 1 file
+Moment                  function  -> ProcessWords        static              # pinned · 6 references in 1 file
+MomentOf                function  -> ProcessNote         instance (note)     # first parameter · 1 reference in 1 file
+Money                   function  -> ProcessWords        static              # pinned · 4 references in 1 file
+NameOf                  function  -> ProcessWords        static              # pinned · 1 reference in 1 file
+NoteOnProcessRun        function  -> Processes           static              # pinned · 3 references in 3 files
+NotesOf                 function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+PercentOf               function  -> ProcessLook         static              # pinned · 1 reference in 1 file
+PictureTransitions      function  -> ProcessLook         static              # pinned · 1 reference in 1 file
+ProcessOf               function  -> ProcessBase         static              # returns its type · 8 references in 3 files
+ProcessRunAbout         function  -> ProcessRun          static              # returns its type · 23 references in 10 files
+ProcessRunBegan         function  -> ProcessRun          static              # pinned · used by [On] WorkflowRunStarted
+ProcessRunMoved         function  -> ProcessRun          static              # pinned · used by [On] WorkflowRunMoved
+ProcessRunOf            function  -> ProcessRunView      static              # pinned · 36 references in 7 files
+ProcessRunOver          function  -> ProcessRun          static              # pinned · used by [On] WorkflowRunEnded
+ProcessRunsNow          function  -> ProcessBoard        static              # pinned · 18 references in 3 files
+RecordProcessNote       function  -> ProcessRun          static              # names it most · 5 references in 1 file
+RemoveProcessBudget     function  -> ProcessBudget       static              # pinned · 1 reference in 1 file
+RequireProcess          function  -> ProcessBudget       static              # pinned · 1 reference in 1 file
+RetellProcessLines      function  -> ProcessNote         static              # named in ProcessNote's security · 2 references in 2 files
+RunBudgetOf             function  -> ProcessRun          instance (run)      # first parameter · 1 reference in 1 file
+RunHistory              function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+RunPageOf               function  -> ProcessRun          static              # its users · 1 reference in 1 file
+RunSpend                function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+RunSpendWithStarted     function  -> ProcessRun          instance (run)      # first parameter · 1 reference in 1 file
+RunsOnTheClock          function  -> ProcessWatch        static              # pinned · 1 reference in 1 file
+SayHere                 function  -> Processes           static              # its users · 4 references in 1 file
+SetProcessBudget        function  -> ProcessBudget       static              # pinned · 7 references in 4 files
+SetRunBudget            function  -> ProcessRun          instance (run)      # first parameter · 1 reference in 1 file
+Shown                   function  -> ProcessLook         static              # pinned · 2 references in 1 file
+StateLabelOf            function  -> ProcessWords        static              # pinned · 1 reference in 1 file
+StateTypes              function  -> ProcessLook         static              # pinned · 1 reference in 1 file
+StaysOf                 function  -> ProcessRun          instance (run)      # first parameter · 2 references in 1 file
+StuckCheckEvery         function  -> ProcessWatch        static              # its users · 2 references in 1 file
+TallPictureHeight       function  -> ProcessLook         static              # pinned · 1 reference in 1 file
+TellOfStuckRuns         function  -> ProcessRun          static              # named in ProcessRun's security · 3 references in 3 files
+Told                    function  -> ProcessWords        static              # pinned · 1 reference in 1 file
+ToneOf                  function  -> ProcessWords        static              # pinned · 1 reference in 1 file
+ToneOfMoment            function  -> ProcessLook         static              # pinned · 1 reference in 1 file
+ToneOfStatus            function  -> ProcessLook         static              # pinned · 2 references in 2 files
+WaysOutOfAnyState       function  -> ProcessLook         static              # pinned · 2 references in 1 file
+Worded                  function  -> ProcessWords        static              # pinned · 6 references in 2 files
+
+## beside — a workflow stays its own type, in its tracked entity's file
+ProcessClock            workflow  -> ProcessWatch        # it tracks ProcessWatch; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ProcessBase             class     -> model/ProcessBase.osy   # from model/Process.osy
+ProcessesSetup          class     -> model/ProcessesSetup.osy # from model/Process.osy
+ProcessWatchState       enum      -> model/ProcessWatchState.osy # from model/ProcessWatch.osy
+ProcessMomentPanel      component -> model/ProcessMomentPanel.osy # from model/RunInspector.osy
+ProcessRunPanel         component -> model/ProcessRunPanel.osy # from model/RunInspector.osy
+ProcessMomentLine       component -> model/ProcessMomentLine.osy # from model/RunInspector.osy
+ProcessRunWatch         component -> model/ProcessRunWatch.osy # from model/RunInspector.osy
+ProcessWayOut           class     -> model/ProcessWayOut.osy # from model/RunInspector.osy
+ProcessRunPicture       component -> model/ProcessRunPicture.osy # from model/RunInspector.osy
+ProcessRunHistory       component -> model/ProcessRunHistory.osy # from model/RunInspector.osy
+ProcessRunInspector     component -> model/ProcessRunInspector.osy # from model/RunInspector.osy
+ProcessRunLine          component -> model/ProcessRunLine.osy # from model/RunList.osy
+ProcessRunsWatch        component -> model/ProcessRunsWatch.osy # from model/RunList.osy
+ProcessRuns             component -> model/ProcessRuns.osy   # from model/RunList.osy
+ErasesProcessRecords    policy    -> model/ErasesProcessRecords.osy # from model/Runs.osy
+ProcessRun              entity    -> model/ProcessRun.osy    # from model/Runs.osy
+ProcessNoteTone         enum      -> model/ProcessNoteTone.osy # from model/Runs.osy
+ProcessNote             entity    -> model/ProcessNote.osy   # from model/Runs.osy
+ProcessLine             class     -> model/ProcessLine.osy   # from model/Runs.osy
+Processes               class     -> model/Processes.osy     # from model/Runs.osy
+ProcessStuck            class     -> model/ProcessStuck.osy  # from model/Runs.osy
+ProcessStatus           enum      -> model/ProcessStatus.osy # from model/Views.osy
+ProcessMoment           class     -> model/ProcessMoment.osy # from model/Views.osy
+ProcessStay             class     -> model/ProcessStay.osy   # from model/Views.osy
+ProcessCost             class     -> model/ProcessCost.osy   # from model/Views.osy
+ProcessRunCard          class     -> model/ProcessRunCard.osy # from model/Views.osy
+ProcessRunView          class     -> model/ProcessRunView.osy # from model/Views.osy
+ProcessFilter           class     -> model/ProcessFilter.osy # from model/Views.osy
+ProcessChoice           class     -> model/ProcessChoice.osy # from model/Views.osy
+ProcessBoard            class     -> model/ProcessBoard.osy  # from model/Views.osy
+
+## stays
+ErasesProcessRecords    policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+FollowsProcesses        policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+Process                 class     # a class with behaviour stays its own type
+ProcessBase             class     # a class with behaviour stays its own type
+ProcessBoard            class     # a class the plan gives members stays its own type
+ProcessBudget           class     # a class with behaviour stays its own type
+ProcessChoice           class     # kept a type of its own: your `keep` line
+ProcessCost             class     # kept a type of its own: your `keep` line
+ProcessFilter           class     # kept a type of its own: your `keep` line
+ProcessLine             class     # kept a type of its own: your `keep` line
+ProcessLook             class     # a class with behaviour stays its own type
+ProcessMoment           class     # kept a type of its own: your `keep` line
+ProcessMomentLine       component # a type of its own
+ProcessMomentPanel      component # a type of its own
+ProcessNote             entity    # a type of its own
+ProcessNoteTone         enum      # an enum keeps its name and place (it may type a stored field)
+ProcessRun              entity    # a type of its own
+ProcessRunCard          class     # kept a type of its own: your `keep` line
+ProcessRunHistory       component # a type of its own
+ProcessRunInspector     component # a type of its own
+ProcessRunLine          component # a type of its own
+ProcessRunPanel         component # a type of its own
+ProcessRunPicture       component # a type of its own
+ProcessRunView          class     # a class the plan gives members stays its own type
+ProcessRunWatch         component # a type of its own
+ProcessRuns             component # a type of its own
+ProcessRunsWatch        component # a type of its own
+ProcessStatus           enum      # an enum keeps its name and place (it may type a stored field)
+ProcessStay             class     # kept a type of its own: your `keep` line
+ProcessStuck            class     # its full name is a stored key — every event raised keeps `Osysharp.Processes.ProcessStuck`, and its webhook name is made from it — and no migration line renames one
+ProcessWatch            entity    # a type of its own
+ProcessWatchState       enum      # an enum keeps its name and place (it may type a stored field)
+ProcessWayOut           class     # kept a type of its own: your `keep` line
+ProcessWords            class     # a class with behaviour stays its own type
+Processes               class     # a class with behaviour stays its own type
+ProcessesSetup          class     # its full name is a stored key — `Osysharp.Processes.ProcessesSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+Counted
+HomeOf
+NameOf
+RequireProcess
+RunBudgetOf
+RunPageOf
+RunSpend
+RunSpendWithStarted
+SayHere
+StuckCheckEvery
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+ProcessRunWatch         # drawn only by ProcessRunInspector
+ProcessRunsWatch        # drawn only by ProcessRuns
+
+## pins
+pin Counted -> ProcessWords
+pin EndedInAFault -> ProcessRun
+pin IsLongProcess -> ProcessLook
+pin LabelOf -> ProcessWords
+pin Lasting -> ProcessWords
+pin Matches -> ProcessLook
+pin Moment -> ProcessWords
+pin Money -> ProcessWords
+pin NameOf -> ProcessWords
+pin NoteOnProcessRun -> Processes
+pin PercentOf -> ProcessLook
+pin PictureTransitions -> ProcessLook
+pin ProcessRunBegan -> ProcessRun
+pin ProcessRunMoved -> ProcessRun
+pin ProcessRunOf -> ProcessRunView
+pin ProcessRunOver -> ProcessRun
+pin ProcessRunsNow -> ProcessBoard
+pin RemoveProcessBudget -> ProcessBudget
+pin RequireProcess -> ProcessBudget
+pin RunsOnTheClock -> ProcessWatch
+pin SetProcessBudget -> ProcessBudget
+pin Shown -> ProcessLook
+pin StateLabelOf -> ProcessWords
+pin StateTypes -> ProcessLook
+pin TallPictureHeight -> ProcessLook
+pin Told -> ProcessWords
+pin ToneOf -> ProcessWords
+pin ToneOfMoment -> ProcessLook
+pin ToneOfStatus -> ProcessLook
+pin WaysOutOfAnyState -> ProcessLook
+pin Worded -> ProcessWords
+keep ProcessChoice
+keep ProcessCost
+keep ProcessFilter
+keep ProcessLine
+keep ProcessMoment
+keep ProcessRunCard
+keep ProcessStay
+keep ProcessWayOut
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+CardOf                  run.CardOf                         run.Card                           # yours
+CostOf                  run.CostOf                         run.Cost                           # yours
+Counted                 ProcessWords.Counted               ProcessWords.Counted
+Described               run.Described                      run.Described
+EndedInAFault           ProcessRun.EndedInAFault           ProcessRun.EndedInAFault
+FollowProcessRun        ProcessRun.FollowProcessRun        ProcessRun.Follow                  # needs a name: one word (candidate `Follow`); yours
+ForgetProcessRun        run.ForgetProcessRun               run.Forget                         # needs a name: one word (candidate `Forget`); yours
+HomeOf                  ProcessRun.HomeOf                  ProcessRun.StayAt                  # yours
+IsLongProcess           ProcessLook.IsLongProcess          ProcessLook.IsLong                 # yours
+LabelOf                 ProcessWords.LabelOf               ProcessWords.LabelOf
+Lasting                 ProcessWords.Lasting               ProcessWords.Lasting
+Matches                 ProcessLook.Matches                ProcessLook.Matches
+Moment                  ProcessWords.Moment                ProcessWords.Moment
+MomentOf                note.MomentOf                      note.AsMoment                      # yours
+Money                   ProcessWords.Money                 ProcessWords.Money
+NameOf                  ProcessWords.NameOf                ProcessWords.PersonName            # yours
+NoteOnProcessRun        Processes.NoteOnProcessRun         Processes.NoteOnRun                # yours
+NotesOf                 run.NotesOf                        run.Notes                          # yours
+PercentOf               ProcessLook.PercentOf              ProcessLook.Percent                # yours
+PictureTransitions      ProcessLook.PictureTransitions     ProcessLook.PictureTransitions
+ProcessOf               ProcessBase.ProcessOf              ProcessBase.ForWorkflow            # needs a name: a lone preposition (`Of`); yours
+ProcessRunAbout         ProcessRun.ProcessRunAbout         ProcessRun.ForItem                 # needs a name: a lone preposition (`About`); yours
+ProcessRunBegan         ProcessRun.ProcessRunBegan         ProcessRun.Began                   # needs a name: one word (candidate `Began`); yours
+ProcessRunMoved         ProcessRun.ProcessRunMoved         ProcessRun.Moved                   # needs a name: one word (candidate `Moved`); yours
+ProcessRunOf            ProcessRunView.ProcessRunOf        ProcessRunView.Read                # needs a name: a lone preposition (`Of`); yours
+ProcessRunOver          ProcessRun.ProcessRunOver          ProcessRun.Ended                   # needs a name: a lone preposition (`Over`); yours
+ProcessRunsNow          ProcessBoard.RunsNow               ProcessBoard.Now                   # yours
+RecordProcessNote       ProcessRun.RecordProcessNote       ProcessRun.Record                  # yours
+RemoveProcessBudget     ProcessBudget.RemoveProcessBudget  ProcessBudget.TakeOff              # needs a name: one word (candidate `Remove`); yours
+RequireProcess          ProcessBudget.RequireProcess       ProcessBudget.RequireProcess
+RetellProcessLines      ProcessNote.RetellProcessLines     ProcessNote.Retell                 # yours
+RunBudgetOf             run.BudgetOf                       run.SpendLimit                     # yours
+RunHistory              run.RunHistory                     run.History                        # needs a name: one word (candidate `History`); yours
+RunPageOf               ProcessRun.PageOf                  ProcessRun.PageOf
+RunSpend                run.RunSpend                       run.Spent                          # needs a name: one word (candidate `Spend`); yours
+RunSpendWithStarted     run.SpendWithStarted               run.SpentWithStarted               # yours
+RunsOnTheClock          ProcessWatch.RunsOnTheClock        ProcessWatch.RunsOnTheClock
+SayHere                 Processes.SayHere                  Processes.SayHere
+SetProcessBudget        ProcessBudget.SetProcessBudget     ProcessBudget.Set                  # needs a name: one word (candidate `Set`); yours
+SetRunBudget            run.SetRunBudget                   run.SetSpendLimit                  # yours
+Shown                   ProcessLook.Shown                  ProcessLook.Shown
+StateLabelOf            ProcessWords.StateLabelOf          ProcessWords.StateLabel            # yours
+StateTypes              ProcessLook.StateTypes             ProcessLook.StateTypes
+StaysOf                 run.StaysOf                        run.Stays                          # yours
+StuckCheckEvery         ProcessWatch.StuckCheckEvery       ProcessWatch.StuckCheckEvery
+TallPictureHeight       ProcessLook.TallPictureHeight      ProcessLook.TallPictureHeight
+TellOfStuckRuns         ProcessRun.TellOfStuckRuns         ProcessRun.TellOfStuck             # yours
+Told                    ProcessWords.Told                  ProcessWords.Told
+ToneOf                  ProcessWords.ToneOf                ProcessWords.ToneOf
+ToneOfMoment            ProcessLook.ToneOfMoment           ProcessLook.MomentTone             # yours
+ToneOfStatus            ProcessLook.ToneOfStatus           ProcessLook.StatusTone             # yours
+WaysOutOfAnyState       ProcessLook.WaysOutOfAnyState      ProcessLook.WaysOutOfAnyState
+Worded                  ProcessWords.Worded                ProcessWords.Worded

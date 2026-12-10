@@ -1,0 +1,29 @@
+namespace Osysharp.Processes;
+
+/// One run, as a line of the list.
+public class ProcessRunCard {
+  /// The kit's row for the run, and the engine's own id for it.
+  public Guid Id;
+  public Guid Run;
+  public string Workflow = "";
+  /// The process's name — the workflow's own, in words, when the app has not named it a process.
+  public string Process = "";
+  /// What the run is about. "" when the row is not whoever-is-looking's to read (`Readable` is false).
+  public string Title = "";
+  public bool Readable = true;
+  public string State = "";
+  public string StateLabel = "";
+  public ProcessStatus Status = ProcessStatus.Running;
+  public DateTime StartedAt;
+  public string Started = "";
+  /// How long it has run, or ran.
+  public string Age = "";
+  /// How long it has been where it is.
+  public string InState = "";
+  public bool Stuck = false;
+  public string StuckWhy = "";
+  /// What it has spent, in words. "" when whoever is looking may not read what models cost.
+  public string Cost = "";
+  /// Its page, when the app has said where runs are shown.
+  public string Href = "";
+}

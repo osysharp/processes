@@ -1,0 +1,35 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Ui;
+
+/// The picture of a run: every state of its process, where the run is, and the path it took. `tall`: flowing
+/// downwards in a tall box — for a long process, beside its history.
+[Composable]
+public component ProcessRunPicture(ProcessRunView view, bool tall = false) {
+  live var anywhere = ProcessLook.WaysOutOfAnyState(view);
+  render {
+    Stack(gap: 2, w: "100%") {
+      Box(h: tall ? ProcessLook.TallPictureHeight(view) : "360px", w: "100%", bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, label: "Where it is") {
+        FlowCanvas(
+          nodes: view.States, edges: ProcessLook.PictureTransitions(view), nodeTypes: ProcessLook.StateTypes(), typeField: n => n.Outcome,
+          sourceField: e => e.From, targetField: e => e.To, labelField: n => n.Label, edgeLabelField: e => e.Trigger,
+          readOnly: true, autoLayout: always, layoutDirection: tall ? "down" : "auto", background: none, controls: true,
+          // The way the run went, in order; where it IS, only while it is running; where it failed, when it did.
+          path: view.Stays.Select(s => s.State).ToList(),
+          visited: view.Visited,
+          highlighted: view.Card.Status == ProcessStatus.Running ? [view.Card.State] : [],
+          failed: view.Card.Status == ProcessStatus.Failed ? [view.Card.State] : []
+        ) { s =>
+          Stack(gap: 0, px: 3, py: 2, minW: "112px", maxW: "152px", justify: Justify.Center, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: s.IsTerminal ? Radius.Pill : Radius.Md) {
+            Text(s.Label, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold, lineHeight: "1.3");
+            Text(s.IsInitial ? "starts here" : s.Outcome == "Success" ? "ends well" : s.Outcome == "Cancel" ? "ends stopped" : s.Outcome == "Error" ? "ends failed" : "",
+                 fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+        }
+      }
+      foreach (var way in anywhere) {
+        Text("From any state: " + ProcessWords.Worded(way.Trigger).ToLower() + " leads to " + way.ToLabel + ".", fontSize: FontSize.Caption, color: Colors.TextMuted, label: "From any state");
+      }
+    }
+  }
+}

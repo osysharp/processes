@@ -1,0 +1,14 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Llm;
+
+// What the screens read: the runs of the app's processes, and one run told from start to now — each as whoever is
+// looking may see it.
+
+/// Where a run stands.
+public enum ProcessStatus {
+  [Label("Running")] Running,
+  [Label("Finished")] Finished,
+  [Label("Stopped")] Stopped,
+  [Label("Failed")] Failed,
+}

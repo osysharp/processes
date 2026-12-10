@@ -1,0 +1,13 @@
+namespace Osysharp.Processes;
+
+/// Tells its page when what the kit keeps of a run changes — the engine said it moved or ended, or a line was said
+/// about it — so the page reads the run again. It draws nothing. (A reaction may not write its own component's
+/// state; it tells the page, whose action does.)
+[Composable]
+internal component ProcessRunWatch(Guid run, Action<string> changed) {
+  live var following = ProcessRun.Where(r => r.Id == run).ToList();
+  live var lines = ProcessNote.Count(n => n.Run.Id == run);
+  live var stands = (following.Count == 0 ? "" : following[0].State + " " + following[0].Standing.Name + " " + following[0].ChangedAt.ToString()) + " " + lines.ToString();
+  on change { changed(stands); }
+  render { }
+}

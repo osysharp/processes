@@ -1,0 +1,93 @@
+// What the run pages draw with: the tones of standings and lines, the picture's state types and its edges.
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+using Osysharp.Diagrams;
+using Osysharp.Ui;
+
+/// The helpers the list of runs and a run's page draw with.
+public static class ProcessLook {
+  /// A state's type on the picture is how it ends a run: "" for a state a run passes through — a way in and a way
+  /// out — and `Success`, `Cancel` or `Error` for one it ends at, which has no way out.
+  internal static FlowNodeType[] StateTypes() {
+    return [
+      new FlowNodeType { Name = "State", Ports = [
+        new FlowPort { Id = "in", Kind = "target", Side = "left" },
+        new FlowPort { Id = "out", Kind = "source", Side = "right" } ] },
+      new FlowNodeType { Name = "Success", Ports = [ new FlowPort { Id = "in", Kind = "target", Side = "left" } ] },
+      new FlowNodeType { Name = "Cancel", Ports = [ new FlowPort { Id = "in", Kind = "target", Side = "left" } ] },
+      new FlowNodeType { Name = "Error", Ports = [ new FlowPort { Id = "in", Kind = "target", Side = "left" } ] },
+    ];
+  }
+
+  internal static Tone MomentTone(ProcessNoteTone tone) {
+    return tone == ProcessNoteTone.Done ? Tone.Success : tone == ProcessNoteTone.Problem ? Tone.Danger : tone == ProcessNoteTone.Waiting ? Tone.Warning : Tone.Ghost;
+  }
+
+  /// A process with more states than a row can show legibly: its picture flows downwards, in a tall box beside the
+  /// history, instead of being fitted into one line.
+  internal static bool IsLong(ProcessRunView view) { return view.States.Count > 8; }
+
+  /// The ways out that (nearly) every state of the process has: one trigger, one state it leads to, from at least four
+  /// states and at least half of those a run can leave.
+  internal static List<ProcessWayOut> WaysOutOfAnyState(ProcessRunView view) {
+    List<ProcessWayOut> found = [];
+    var leavable = view.States.Count(s => !s.IsTerminal);
+    foreach (var t in view.Transitions) {
+      if (found.Any(f => f.Trigger == t.Trigger && f.To == t.To)) { continue; }
+      var from = view.Transitions.Count(x => x.Trigger == t.Trigger && x.To == t.To);
+      if (from >= 4 && from * 2 >= leavable) {
+        found.Add(new ProcessWayOut { Trigger = t.Trigger, To = t.To, ToLabel = ProcessWords.LabelOf(view.States, t.To) });
+      }
+    }
+    return found;
+  }
+
+  /// The transitions the picture draws: all of them — except the ways out that every state has, of which only the one
+  /// the run took (if it took one) is drawn. Twelve lines to "Called off" say nothing a sentence under the picture
+  /// does not, and bury the way the run went. A transition a state's own body makes when it has done its work is
+  /// drawn without a word on it: "enter" on every arrow names the mechanism, not what happened.
+  internal static List<WorkflowTransitionInfo> PictureTransitions(ProcessRunView view) {
+    var anywhere = WaysOutOfAnyState(view);
+    List<WorkflowTransitionInfo> drawn = [];
+    foreach (var t in view.Transitions) {
+      if (anywhere.Any(a => a.Trigger == t.Trigger && a.To == t.To)) {
+        // Taken: the run was at `From` and its next state was `To`.
+        var taken = false;
+        for (var k = 0; k + 1 < view.Stays.Count; k = k + 1) {
+          if (view.Stays[k].State == t.From && view.Stays[k + 1].State == t.To) { taken = true; }
+        }
+        if (!taken) { continue; }
+      }
+      drawn.Add(new WorkflowTransitionInfo { Id = t.Id, From = t.From, To = t.To, Trigger = t.Trigger == "enter" ? "" : ProcessWords.Worded(t.Trigger), Kind = t.Kind, Guard = t.Guard });
+    }
+    return drawn;
+  }
+
+  /// How tall the picture of a long process is drawn: a rank for every state, so each is read at its own size.
+  internal static string TallPictureHeight(ProcessRunView view) { return (view.States.Count(s => !s.IsTerminal) * 84 + 40).ToString() + "px"; }
+
+  /// Whether a line is among those the reader asked for.
+  internal static bool Shown(ProcessMoment moment, string only) {
+    if (only == "steps") { return moment.Subject != null; }
+    if (only == "problems") { return moment.Tone == ProcessNoteTone.Problem; }
+    return true;
+  }
+
+  internal static int Percent(decimal spent, decimal limit) {
+    if (limit <= 0) { return 0; }
+    var percent = (int)Math.Round(spent / limit * 100m);
+    return percent > 100 ? 100 : percent < 0 ? 0 : percent;
+  }
+
+  /// The tone a run's standing is shown in.
+  internal static Tone StatusTone(ProcessStatus status) {
+    return status == ProcessStatus.Finished ? Tone.Success : status == ProcessStatus.Failed ? Tone.Danger : status == ProcessStatus.Stopped ? Tone.Ghost : Tone.Primary;
+  }
+
+  /// Whether a run's line has `search` in what it is called.
+  internal static bool Matches(ProcessRunCard run, string search) {
+    var wanted = search.Trim().ToLower();
+    return wanted == "" || run.Title.ToLower().Contains(wanted) || run.Process.ToLower().Contains(wanted);
+  }
+}

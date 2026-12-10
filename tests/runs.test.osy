@@ -16,7 +16,7 @@ void a_run_is_told_from_its_first_state_to_where_it_is() {
   runas (Noor) { film = Submitted("Salt Road", "Ana Quiroga"); }
 
   runas (Noor) {
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.Equal("Salt Road", view.Card.Title);
     Assert.Equal("Film submission", view.Card.Process);
     Assert.Equal("Watching", view.Card.State);
@@ -45,7 +45,7 @@ void a_run_is_told_from_its_first_state_to_where_it_is() {
   runas (Idris) { RightsAnsweredAndSettled(film, true); }
 
   runas (Noor) {
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.Equal(ProcessStatus.Finished, view.Card.Status);
     Assert.Equal("Selected", view.Card.StateLabel);
     Assert.Equal("4 days 4 hours", view.Card.Age);
@@ -60,7 +60,7 @@ void a_run_is_told_from_its_first_state_to_where_it_is() {
     Assert.Equal("Music of Salt Road", view.Started.Single().Title);
     Assert.Equal("Music clearance", view.Started.Single().Process);
     Assert.Equal(ProcessStatus.Finished, view.Started.Single().Status);
-    var clearance = ProcessRunOf(ClearanceRunOf(film).Id)!;
+    var clearance = ProcessRunView.Read(ClearanceRunOf(film).Id)!;
     Assert.Equal("Salt Road", clearance.StartedBy!.Title);
     Assert.Equal(["Waiting for the rights office.", "Idris Vale answered the answer step."], clearance.Stays[0].Moments.Select(m => m.Said).ToList());
     Assert.Equal("1 day", clearance.Card.Age);
@@ -77,7 +77,7 @@ void a_step_that_ends_badly_is_told_where_the_process_handled_it() {
     RightsAnsweredAndSettled(film, false);
   }
   runas (Noor) {
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.Equal(ProcessStatus.Stopped, view.Card.Status);
     Assert.Equal("Declined", view.Card.StateLabel);
     var clearing = view.Stays.Single(s => s.State == "Clearing");
@@ -98,11 +98,11 @@ void a_run_that_sits_too_long_is_stuck_and_the_list_finds_it() {
   runas (Noor) { Submitted("Paper Kites", "Jun Okada"); }
 
   runas (Noor) {
-    var all = ProcessRunsNow(new ProcessFilter());
+    var all = ProcessBoard.Now(new ProcessFilter());
     Assert.Equal(2, all.Total);
     Assert.Equal(["Paper Kites", "Low Tide"], all.Runs.Select(r => r.Title).ToList());        // newest first
     Assert.Equal(["Film submission", "Music clearance", "Print traffic", "Customs"], all.Processes.Select(p => p.Name).ToList());
-    var stuck = ProcessRunsNow(new ProcessFilter { Show = "stuck" });
+    var stuck = ProcessBoard.Now(new ProcessFilter { Show = "stuck" });
     Assert.Equal("Low Tide", stuck.Runs.Single().Title);
     Assert.True(stuck.Runs.Single().Stuck);
     Assert.Equal("It has been at Being watched for 6 days.", stuck.Runs.Single().StuckWhy);
@@ -121,12 +121,12 @@ void the_list_is_narrowed_by_process_by_where_runs_stand_and_by_title() {
     WatchedAndSettled(kites, false);
   }
   runas (Noor) {
-    Assert.Equal(4, ProcessRunsNow(new ProcessFilter()).Runs.Count);
-    Assert.Equal("Music of Salt Road", ProcessRunsNow(new ProcessFilter { Workflow = "MusicRights" }).Runs.Single().Title);
-    Assert.Equal("Paper Kites", ProcessRunsNow(new ProcessFilter { Show = "ended" }).Runs.Single().Title);
-    Assert.Equal(3, ProcessRunsNow(new ProcessFilter { Show = "running" }).Runs.Count);
-    Assert.Equal(["Music of Salt Road", "Salt Road"], ProcessRunsNow(new ProcessFilter { Search = "salt" }).Runs.Select(r => r.Title).OrderBy(t => t).ToList());
-    Assert.Equal(1, ProcessRunsNow(new ProcessFilter(), most: 1).Runs.Count);
+    Assert.Equal(4, ProcessBoard.Now(new ProcessFilter()).Runs.Count);
+    Assert.Equal("Music of Salt Road", ProcessBoard.Now(new ProcessFilter { Workflow = "MusicRights" }).Runs.Single().Title);
+    Assert.Equal("Paper Kites", ProcessBoard.Now(new ProcessFilter { Show = "ended" }).Runs.Single().Title);
+    Assert.Equal(3, ProcessBoard.Now(new ProcessFilter { Show = "running" }).Runs.Count);
+    Assert.Equal(["Music of Salt Road", "Salt Road"], ProcessBoard.Now(new ProcessFilter { Search = "salt" }).Runs.Select(r => r.Title).OrderBy(t => t).ToList());
+    Assert.Equal(1, ProcessBoard.Now(new ProcessFilter(), most: 1).Runs.Count);
   }
 }
 
@@ -139,16 +139,16 @@ void a_run_costs_what_was_spent_in_it_and_only_who_reads_usage_is_told() {
   runas (Noor) { film = Submitted("Salt Road", "Ana Quiroga"); Submitted("Low Tide", "Mirela Costin"); }
   // The director reads what the model costs: the one call made in this run, and not the other run's.
   runas (Vera) {
-    var cost = ProcessRunOf(RunOf(film).Id)!.Cost;
+    var cost = ProcessRunView.Read(RunOf(film).Id)!.Cost;
     Assert.True(cost.Known);
     Assert.Equal(0.002m, cost.Spent);
     Assert.Null(cost.Limit);
     Assert.Equal("$0.0020", cost.Words);
-    Assert.Equal("$0.0020", ProcessRunsNow(new ProcessFilter { Search = "salt" }).Runs.Single().Cost);
+    Assert.Equal("$0.0020", ProcessBoard.Now(new ProcessFilter { Search = "salt" }).Runs.Single().Cost);
   }
   // A programmer follows the run and is not told what it cost.
   runas (Noor) {
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.False(view.Cost.Known);
     Assert.Equal("", view.Card.Cost);
     Assert.Equal(0, view.Cost.Spent);
@@ -159,10 +159,10 @@ void a_run_costs_what_was_spent_in_it_and_only_who_reads_usage_is_told() {
 void a_limit_for_each_run_of_a_process_holds_the_calls_made_in_it() {
   TheModelWritesALine();
   // A submission may spend 0.4 cents. Its one call holds 0.5 before it leaves: there is no room for it.
-  runas (Noor) { Assert.Throws<NotAuthorized>(() => SetProcessBudget("Submission", 0.004m)); }
+  runas (Noor) { Assert.Throws<NotAuthorized>(() => ProcessBudget.Set("Submission", 0.004m)); }
   runas (Vera) {
-    Assert.Throws<ValidationException>(() => SetProcessBudget("Programme", 1));
-    SetProcessBudget("Submission", 0.004m);
+    Assert.Throws<ValidationException>(() => ProcessBudget.Set("Programme", 1));
+    ProcessBudget.Set("Submission", 0.004m);
     UnitOfWork.Commit();
   }
   Guid film = Guid.Empty;
@@ -170,25 +170,25 @@ void a_limit_for_each_run_of_a_process_holds_the_calls_made_in_it() {
   runas (Vera) {
     // Nothing was sent, the process said so and went on to the next step without its synopsis.
     Assert.Equal(0, ModelCall.Count(c => c.Outcome == ModelCallOutcome.Served));
-    var view = ProcessRunOf(RunOf(film).Id)!;
+    var view = ProcessRunView.Read(RunOf(film).Id)!;
     Assert.Equal("Being watched", view.Card.StateLabel);
     Assert.Equal("No synopsis was written: the money for this submission ran out.", view.Stays[0].Moments.Single().Said);
     Assert.Equal(ProcessNoteTone.Problem, view.Stays[0].Moments.Single().Tone);
     Assert.Equal("", Film.Single(f => f.Id == film).Synopsis);
     Assert.Equal("$0.00 of $0.0040", view.Cost.Words);
     // With room, the next submission gets one.
-    SetProcessBudget("Submission", 0.02m);
+    ProcessBudget.Set("Submission", 0.02m);
     UnitOfWork.Commit();
   }
   runas (Noor) { film = Submitted("Low Tide", "Mirela Costin"); }
   runas (Vera) {
-    var cost = ProcessRunOf(RunOf(film).Id)!.Cost;
+    var cost = ProcessRunView.Read(RunOf(film).Id)!.Cost;
     Assert.Equal(0.02m, cost.Limit);
     Assert.Equal("$0.0020 of $0.02", cost.Words);
-    SetRunBudget(RunOf(film), 0.5m);
+    RunOf(film).SetSpendLimit(0.5m);
     UnitOfWork.Commit();
-    Assert.Equal("$0.0020 of $0.50", ProcessRunOf(RunOf(film).Id)!.Cost.Words);
-    Assert.True(RemoveProcessBudget("Submission"));
+    Assert.Equal("$0.0020 of $0.50", ProcessRunView.Read(RunOf(film).Id)!.Cost.Words);
+    Assert.True(ProcessBudget.TakeOff("Submission"));
   }
 }
 
@@ -202,25 +202,25 @@ void a_run_about_a_row_the_reader_may_not_read_shows_that_it_exists_and_nothing_
   Guid run = Guid.Empty;
   runas (Vera) {
     run = RunOf(film).Id;
-    var view = ProcessRunOf(run)!;
+    var view = ProcessRunView.Read(run)!;
     Assert.True(view.Card.Readable);
     Assert.Equal("The Quiet Reel", view.Card.Title);
     Assert.Equal(2, view.Stays.Count);
   }
   // A programmer follows processes and may not read an embargoed film.
   runas (Noor) {
-    var view = ProcessRunOf(run)!;
+    var view = ProcessRunView.Read(run)!;
     Assert.False(view.Card.Readable);
     Assert.Equal("", view.Card.Title);
     Assert.Equal("", view.Card.StateLabel);
     Assert.Equal("Film submission", view.Card.Process);
     Assert.Equal(0, view.Stays.Count);
     Assert.Equal(0, view.Visited.Count);
-    var listed = ProcessRunsNow(new ProcessFilter()).Runs.Single();
+    var listed = ProcessBoard.Now(new ProcessFilter()).Runs.Single();
     Assert.False(listed.Readable);
     Assert.Equal("", listed.Title);
     // Its title is not found by searching for it.
-    Assert.Equal(0, ProcessRunsNow(new ProcessFilter { Search = "quiet" }).Runs.Count);
+    Assert.Equal(0, ProcessBoard.Now(new ProcessFilter { Search = "quiet" }).Runs.Count);
   }
 }
 
@@ -231,8 +231,8 @@ void somebody_who_follows_no_processes_reads_no_run_and_no_line() {
   Guid run = Guid.Empty;
   runas (Noor) { film = Submitted("Salt Road", "Ana Quiroga"); run = RunOf(film).Id; }
   runas (Pia) {
-    Assert.Throws<NotAuthorized>(() => ProcessRunOf(run));
-    Assert.Throws<NotAuthorized>(() => ProcessRunsNow(new ProcessFilter()));
+    Assert.Throws<NotAuthorized>(() => ProcessRunView.Read(run));
+    Assert.Throws<NotAuthorized>(() => ProcessBoard.Now(new ProcessFilter()));
     Assert.Equal(0, ProcessRun.Count());
     Assert.Equal(0, ProcessNote.Count());
   }
@@ -258,13 +258,13 @@ void a_run_and_its_lines_are_written_only_by_the_kit_and_from_a_workflow() {
     // Nothing kept is changed or deleted by somebody who follows it.
     Assert.Denied(() => { var note = ProcessNote.First(); note.Delete(); UnitOfWork.Commit(); });
     UnitOfWork.Discard();
-    Assert.Throws<NotAuthorized>(() => ForgetProcessRun(run));
+    Assert.Throws<NotAuthorized>(() => run.Forget());
   }
   // The archivist deletes what is kept of a run, through the kit.
   // The archivist deletes what is kept of a run, through the kit — and follows none.
   runas (Tomas) {
-    Assert.Throws<NotAuthorized>(() => ProcessRunsNow(new ProcessFilter()));
-    ForgetProcessRun(ProcessRun.Single());
+    Assert.Throws<NotAuthorized>(() => ProcessBoard.Now(new ProcessFilter()));
+    ProcessRun.Single().Forget();
     UnitOfWork.Commit();
   }
   runas (Vera) {
@@ -312,13 +312,13 @@ void Moved(Guid print, string how) {
 void a_run_that_only_waits_is_listed_from_its_start_and_followed_to_its_end() {
   var print = APrintAskedFor("Salt Road");
   runas (Noor) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Equal("Requested", run.State);
     Assert.Equal(ProcessStatus.Running, run.Standing);
     Assert.Equal(new DateTime(2031, 5, 5, 9, 0, 0, DateTimeKind.Utc), run.SeenAt);
     Assert.Equal(new DateTime(2031, 5, 5, 9, 0, 0, DateTimeKind.Utc), run.MovedAt);
     Assert.Equal(0, ProcessNote.Count(n => n.Run == run));                       // it said nothing
-    var card = ProcessRunsNow(new ProcessFilter { Workflow = "PrintTraffic" }).Runs.Single();
+    var card = ProcessBoard.Now(new ProcessFilter { Workflow = "PrintTraffic" }).Runs.Single();
     Assert.Equal("Print of Salt Road", card.Title);
     Assert.Equal("Requested", card.StateLabel);
     Assert.Equal(ProcessStatus.Running, card.Status);
@@ -329,10 +329,10 @@ void a_run_that_only_waits_is_listed_from_its_start_and_followed_to_its_end() {
   TestClock.Advance(TimeSpan.FromDays(1));
   Moved(print, "shipped");
   runas (Noor) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Equal("AtCustoms", run.State);
     Assert.Equal(new DateTime(2031, 5, 6, 9, 0, 0, DateTimeKind.Utc), run.MovedAt);
-    var view = ProcessRunOf(run.Id)!;
+    var view = ProcessRunView.Read(run.Id)!;
     Assert.Equal(["Requested", "At customs"], view.Stays.Select(s => s.Label).ToList());
     Assert.Equal("1 day", view.Stays[0].Lasted);
     Assert.Equal("Customs paper for Salt Road", view.Started.Single().Title);
@@ -345,26 +345,26 @@ void a_run_that_only_waits_is_listed_from_its_start_and_followed_to_its_end() {
   Moved(print, "stamped");
   runas (Noor) {
     var paper = CustomsPaper.Single(c => c.Print.Id == print);
-    var paperRun = ProcessRunAbout("Customs", paper.Id)!;
+    var paperRun = ProcessRun.ForItem("Customs", paper.Id)!;
     Assert.Equal("Stamped", paperRun.State);
     Assert.Equal(ProcessStatus.Finished, paperRun.Standing);
     Assert.Equal(new DateTime(2031, 5, 6, 14, 0, 0, DateTimeKind.Utc), paperRun.EndedAt);
-    var paperView = ProcessRunOf(paperRun.Id)!;
+    var paperView = ProcessRunView.Read(paperRun.Id)!;
     Assert.Equal(["Filed", "Stamped"], paperView.Stays.Select(s => s.Label).ToList());
     Assert.Equal("5 hours", paperView.Stays[0].Lasted);
     Assert.Equal(ProcessStatus.Finished, paperView.Card.Status);
     Assert.Equal("Print of Salt Road", paperView.StartedBy!.Title);
-    Assert.Equal("InTransit", ProcessRunAbout("PrintTraffic", print)!.State);
+    Assert.Equal("InTransit", ProcessRun.ForItem("PrintTraffic", print)!.State);
   }
 
   TestClock.Advance(TimeSpan.FromDays(1));
   Moved(print, "arrived");
   runas (Noor) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Equal("Arrived", run.State);
     Assert.Equal(ProcessStatus.Finished, run.Standing);
     Assert.Equal(new DateTime(2031, 5, 7, 14, 0, 0, DateTimeKind.Utc), run.EndedAt);
-    Assert.Equal("Print of Salt Road", ProcessRunsNow(new ProcessFilter { Workflow = "PrintTraffic", Show = "ended" }).Runs.Single().Title);
+    Assert.Equal("Print of Salt Road", ProcessBoard.Now(new ProcessFilter { Workflow = "PrintTraffic", Show = "ended" }).Runs.Single().Title);
     Assert.Equal(0, ProcessNote.Count(n => n.Run == run));
   }
 }
@@ -377,21 +377,21 @@ void a_run_called_off_where_it_stood_reads_as_stopped() {
   TestClock.Advance(TimeSpan.FromHours(3));
   Moved(print, "recalled");
   runas (Noor) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Equal("Recalled", run.State);
     Assert.Equal(ProcessStatus.Stopped, run.Standing);
     // The paper was still at customs: nobody waits for it now, and it ends where it was.
     var paper = CustomsPaper.Single(c => c.Print.Id == print);
     Assert.Equal(PaperStage.Filed, paper.Stage);
-    var paperRun = ProcessRunAbout("Customs", paper.Id)!;
+    var paperRun = ProcessRun.ForItem("Customs", paper.Id)!;
     Assert.Equal("Filed", paperRun.State);
     Assert.Equal(ProcessStatus.Stopped, paperRun.Standing);
-    var card = ProcessRunOf(paperRun.Id)!.Card;
+    var card = ProcessRunView.Read(paperRun.Id)!.Card;
     Assert.Equal(ProcessStatus.Stopped, card.Status);
     Assert.Equal("Filed", card.StateLabel);
     Assert.Equal("3 hours", card.Age);
     Assert.False(card.Stuck);
-    Assert.Equal(2, ProcessRunsNow(new ProcessFilter { Show = "ended" }).Runs.Count(r => r.Workflow != "Submission"));
+    Assert.Equal(2, ProcessBoard.Now(new ProcessFilter { Show = "ended" }).Runs.Count(r => r.Workflow != "Submission"));
   }
 }
 
@@ -440,14 +440,14 @@ void the_app_is_told_once_of_each_stay_a_run_is_stuck_in() {
 void where_a_run_stands_is_written_only_from_what_the_engine_says() {
   var print = APrintAskedFor("Paper Kites");
   runas (Vera) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Denied(() => { ForgeAStanding(run); UnitOfWork.Commit(); });
     UnitOfWork.Discard();
     // …and nobody signed in asks the clock's question, which would tell the app of runs as if the clock had.
     Assert.Throws<NotAuthorized>(() => AskWhatIsStuck());
   }
   runas (Noor) {
-    var run = ProcessRunAbout("PrintTraffic", print)!;
+    var run = ProcessRun.ForItem("PrintTraffic", print)!;
     Assert.Equal("Requested", run.State);
     Assert.Equal(ProcessStatus.Running, run.Standing);
   }

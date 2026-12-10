@@ -1,0 +1,386 @@
+namespace Osysharp.Processes;
+
+using Osysharp.Llm;
+using Osysharp.Workflow;
+
+/// ⭐ ONE RUN OF A WORKFLOW, as the kit knows it: the engine's own id for the run, the workflow's name, the row the
+/// run tracks, and the run that started it from its own body — written once, by this package alone, and never
+/// changed — and where it stands, which the kit keeps as the engine says it.
+///
+/// A run of a workflow the app named a process is listed from the moment it starts: the engine says so
+/// (`WorkflowRunStarted`), and nothing has to be written in the workflow. A run of any other workflow is listed from
+/// the first thing recorded for it — a line of its own (`ThisRun.Note`) or a step another kit records there.
+[Unique(Run)]
+public entity ProcessRun {
+  [Required, Immutable] Guid Run;
+  [Required, Immutable, MaxLength(200), Index] string Workflow;
+  [Immutable, Index] Guid? Item;
+  [Immutable, Index] Guid? Starter;
+  /// When it started — or, for a run the engine did not announce, when the first thing was recorded for it.
+  [Immutable] DateTime SeenAt = DateTime.UtcNow;
+  /// The state it is in, by name, as the engine last said. "": the engine has said nothing of this run.
+  [MaxLength(200)] string State = "";
+  /// When it came to that state. What "it has not moved for two days" is asked of.
+  [Index] DateTime? MovedAt;
+  /// Whether it still runs, and how it ended.
+  ProcessStatus Standing = ProcessStatus.Running;
+  DateTime? EndedAt;
+  /// When the engine last said anything of it — what an open page watches to show a run that moved.
+  [Index] DateTime? ChangedAt;
+  /// The stay the app was last told is stuck (`ProcessStuck`), by when the run came to it: told once for each stay.
+  DateTime? StuckToldFor;
+
+  security {
+    allow read when FollowsProcesses || ErasesProcessRecords;
+    // SECURITY-INVARIANT(processes-runs-and-lines-are-the-kits-own): what a run's page says happened is what was
+    // recorded from the run itself. A line is created by `ProcessRun.Record` alone — reached from a workflow's
+    // body, which reads the run from the engine (`Workflow.Current`), or from `ProcessRun.Relay`, which only the
+    // app's own code may call — and is never changed. A run is created there or by `ProcessRun.Follow`, which hears
+    // the engine say a run started, moved or ended and is called by nothing else; where a run stands is written by
+    // that function alone, and that the app was told of a stuck run by `ProcessRun.TellOfStuck` alone. A grant or an
+    // `except via` widened here lets somebody signed in write a line onto a run ("The director approved it.") or
+    // say a run finished. Guarded by tests/runs.test.osy
+    // `a_run_and_its_lines_are_written_only_by_the_kit_and_from_a_workflow` and
+    // `where_a_run_stands_is_written_only_from_what_the_engine_says`.
+    allow create when IsAuthenticated;
+    deny create except via Record, Follow;
+    allow update when IsAuthenticated;
+    deny update except via Follow, TellOfStuck;
+    allow delete when ErasesProcessRecords;
+    deny delete except via Forget;
+  }
+
+  /// The same for ONE run — more room for a run that needs it, or less. It overrides the process's own for that run.
+  [Server, Authorize(ManagesModelSpend)]
+  public void SetSpendLimit(decimal limit, LlmOnLimit onLimit = LlmOnLimit.Stop) {
+    SetBudget(RunKind(this.Workflow), this.Run.ToString(), LlmBudgetWindow.Total, limit, onLimit);
+  }
+
+  /// The limit one run is held to, in US dollars: its own when it has one, else the one set for every run of its
+  /// process. Null: none.
+  private decimal? SpendLimit() {
+    var kind = RunKind(this.Workflow);
+    var subject = this.Run.ToString();
+    var own = LlmBudget.FirstOrDefault(b => b.Scope == kind && b.Subject == subject && b.Window == LlmBudgetWindow.Total);
+    if (own != null) { return own!.LimitMicros / 1000000m; }
+    var every = LlmBudget.FirstOrDefault(b => b.Scope == kind && b.Subject == "" && b.Window == LlmBudgetWindow.Total);
+    return every == null ? null : every!.LimitMicros / 1000000m;
+  }
+
+  /// What a run has spent on models, in US dollars: every model call made in it, and every call of the agent work
+  /// given in it. Read from the meter; the reader needs `ReadsModelUsage`.
+  private decimal Spent() { return SpentOn(RunScope(this.Workflow, this.Run)); }
+
+  /// The same, with every run it started from its own body, and theirs.
+  private decimal SpentWithStarted() {
+    var total = this.Spent();
+    foreach (var child in ProcessRun.Where(r => r.Starter == this.Run).ToList()) { total = total + child.SpentWithStarted(); }
+    return total;
+  }
+
+  /// What a run has spent and what it may, as whoever is looking may know it.
+  public ProcessCost Cost() {
+    var cost = new ProcessCost();
+    var me = Session.CurrentUser;
+    if (me == null || !(Security.Authorize(me, ReadsModelUsage) || Security.Authorize(me, ManagesModelSpend))) { return cost; }
+    cost.Known = true;
+    cost.Spent = this.Spent();
+    cost.SpentWithStarted = this.SpentWithStarted();
+    cost.Limit = this.SpendLimit();
+    cost.Words = cost.Limit == null ? ProcessWords.Money(cost.Spent) : ProcessWords.Money(cost.Spent) + " of " + ProcessWords.Money(cost.Limit!);
+    if (cost.SpentWithStarted > cost.Spent) { cost.Words = cost.Words + " · " + ProcessWords.Money(cost.SpentWithStarted) + " with the runs it started"; }
+    return cost;
+  }
+
+  /// Where the app shows a run: its page's address, or "" when the app has said none.
+  private static string PageOf(Guid run) {
+    var page = App.Setting<ProcessesSetup>().RunPage;
+    return page == "" ? "" : page.Replace("{run}", run.ToString());
+  }
+
+  /// ⭐ A LINE ABOUT A RUN, FROM A KIT THAT RECORDS ITS OWN STEPS THERE — `Osysharp.Agents.Processes` says when an
+  /// agent was given work in a run, and how the work ended. For code that runs as the app only: an event handler, a
+  /// workflow's body. The run is recorded with it when nothing was recorded for it before.
+  [Server, Authorize(IsTheApp)]
+  public static void Relay(ProcessLine line) { Record(line); }
+
+  /// The one place a run and a line about it are written. Answers the run's row. A line that says nothing records
+  /// only that the run exists.
+  [Server, Authorize(IsAuthenticated), CommitsAlone]
+  internal static Guid Record(ProcessLine line) {
+    var run = ProcessRun.FirstOrDefault(r => r.Run == line.Run);
+    if (run == null) {
+      // Two steps of one run recorded at once: the declared [Unique] settles who made the row.
+      try {
+        run = new ProcessRun { Run = line.Run, Workflow = line.Workflow, Item = line.Item, Starter = line.Starter };
+        UnitOfWork.Commit();
+      } catch (ValidationException e) {
+        UnitOfWork.Discard();
+        run = ProcessRun.Single(r => r.Run == line.Run);
+      }
+    }
+    if (line.Said.Trim() != "") {
+      var row = run!;
+      new ProcessNote {
+        Run = row, State = line.State, At = line.At ?? DateTime.UtcNow, Seq = ProcessNote.Count(n => n.Run == row) + 1,
+        Said = line.Said.Length <= 600 ? line.Said : line.Said.Substring(0, 600), Tone = line.Tone,
+        SubjectKind = line.SubjectKind, Subject = line.Subject,
+      };
+    }
+    return run!.Id;
+  }
+
+  // The platform raises an event when a run starts, when it leaves one state for another and when it ends. The kit
+  // hears all three, for the workflows the app named processes: so a run is listed from its start — also one that only
+  // waits, and says nothing —, the kit knows where each run stands without reading its history, and a page that is
+  // open on a run shows it moving.
+
+  [On] internal static void Began(WorkflowRunStarted e) {
+    if (ProcessBase.ForWorkflow(e.Workflow) == null) { return; }
+    Follow(new ProcessLine { Run = e.Run, Workflow = e.Workflow, Item = e.Item, Starter = e.Starter, State = e.State, At = e.At }, ProcessStatus.Running);
+  }
+
+  [On] internal static void Moved(WorkflowRunMoved e) {
+    if (ProcessBase.ForWorkflow(e.Workflow) == null) { return; }
+    Follow(new ProcessLine { Run = e.Run, Workflow = e.Workflow, Item = e.Item, Starter = e.Starter, State = e.To, At = e.At }, ProcessStatus.Running);
+  }
+
+  [On] internal static void Ended(WorkflowRunEnded e) {
+    if (ProcessBase.ForWorkflow(e.Workflow) == null) { return; }
+    var how = e.How == WorkflowRunEnd.Completed ? ProcessStatus.Finished : e.How == WorkflowRunEnd.Cancelled ? ProcessStatus.Stopped : ProcessStatus.Failed;
+    Follow(new ProcessLine { Run = e.Run, Workflow = e.Workflow, Item = e.Item, Starter = e.Starter, State = e.State, At = e.At }, how);
+  }
+
+  /// The one place where a run stands is written: the state the engine says it is in, when it came there, and — once —
+  /// how it ended. The run's row is made here when the engine is the first to speak of it. Called by the three
+  /// handlers above and by nothing else; nobody who is signed in may call it.
+  [Server, Authorize(IsTheApp), CommitsAlone]
+  internal static void Follow(ProcessLine line, ProcessStatus standing) {
+    var at = line.At ?? DateTime.UtcNow;
+    var run = ProcessRun.FirstOrDefault(r => r.Run == line.Run);
+    if (run == null) {
+      // A line of the run's own, recorded in the same instant: the declared [Unique] settles who made the row.
+      try {
+        run = new ProcessRun { Run = line.Run, Workflow = line.Workflow, Item = line.Item, Starter = line.Starter, SeenAt = at };
+        UnitOfWork.Commit();
+      } catch (ValidationException e) {
+        UnitOfWork.Discard();
+        run = ProcessRun.Single(r => r.Run == line.Run);
+      }
+    }
+    var row = run!;
+    // A run that has ended stays ended, and an older word never overwrites a newer one.
+    if (row.Standing == ProcessStatus.Running) {
+      if (standing == ProcessStatus.Running) {
+        if (row.MovedAt == null || at >= row.MovedAt!) { row.State = line.State; row.MovedAt = at; }
+      } else {
+        if (line.State != "") { row.State = line.State; }
+        row.Standing = standing;
+        row.EndedAt = at;
+      }
+      row.ChangedAt = DateTime.UtcNow;
+    }
+    // The clock that asks which runs are stuck, made with the first run of a process that says how long is too long.
+    if (App.Setting<ProcessesSetup>().StuckCheckEvery > TimeSpan.Zero && ProcessBase.ForWorkflow(line.Workflow)!.StuckAfter != null && !ProcessWatch.Any()) {
+      new ProcessWatch();
+    }
+  }
+
+  /// ⭐ TELL THE APP OF EVERY RUN THAT IS STUCK AT `now` — a run that still runs and came to its state longer ago than
+  /// its process allows — once for each stay: `ProcessStuck` is raised for each. Answers how many were told. The kit's
+  /// own clock calls it; an app that turned the clock off (`StuckCheckEvery = TimeSpan.Zero`) may call it from its own.
+  [Server, Authorize(IsTheApp)]
+  public static int TellOfStuck(DateTime now) {
+    if (App.Setting<ProcessesSetup>().StuckCheckEvery <= TimeSpan.Zero && ProcessWatch.RunsOnTheClock()) { return 0; }
+    var told = 0;
+    foreach (var process in App.Setting<ProcessesSetup>().Processes) {
+      if (process.StuckAfter == null) { continue; }
+      var before = now - process.StuckAfter!;
+      var name = process.Workflow;
+      var late = ProcessRun.Where(r => r.Workflow == name && r.Standing == ProcessStatus.Running && r.MovedAt != null && r.MovedAt < before)
+        .OrderBy(r => r.MovedAt).Take(500).ToList();
+      foreach (var run in late) {
+        if (run.StuckToldFor != null && run.StuckToldFor == run.MovedAt) { continue; }
+        run.StuckToldFor = run.MovedAt;
+        Raise(new ProcessStuck { Run = run, Workflow = run.Workflow, State = run.State, Since = run.MovedAt!, Item = run.Item });
+        told = told + 1;
+      }
+    }
+    return told;
+  }
+
+  /// Delete what the kit keeps of a run: its lines, and that it was seen. The workflow's own history is the engine's,
+  /// and stays as long as the engine keeps runs.
+  [Server, Authorize(ErasesProcessRecords)]
+  public void Forget() {
+    foreach (var note in ProcessNote.Where(n => n.Run == this).ToList()) { note.Delete(); }
+    this.Delete();
+  }
+
+  // ── one run ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Everything about a run that its workflow's history and the lines said about it tell: each state it was in, in
+  /// order, with what happened there.
+  internal List<ProcessStay> Stays(ProcessBase? process, List<WorkflowAuditEntry> history, List<ProcessNote> notes) {
+    List<WorkflowStateInfo> states = process == null ? [] : process!.Graph.States.ToList();
+    // The moves, and everything else that happened, each oldest first.
+    List<WorkflowAuditEntry> moves = [];
+    List<WorkflowAuditEntry> others = [];
+    foreach (var e in history) {
+      if (e.Kind == AuditKind.Transitioned && e.To != null && e.To != "" && e.To != e.From) { moves.Add(e); }
+      else if (e.Kind != AuditKind.Transitioned) { others.Add(e); }
+    }
+    // Where it started: the workflow's first state; for a workflow the app has not named a process, where its first
+    // move left from, or where its first line was said.
+    var first = "";
+    foreach (var s in states) { if (s.IsInitial) { first = s.Name; } }
+    if (first == "" && moves.Count > 0 && moves[0].From != null) { first = moves[0].From!; }
+    if (first == "" && notes.Count > 0) { first = notes[0].State; }
+    var started = this.SeenAt;
+    if (history.Count > 0 && history[0].At < started) { started = history[0].At; }
+    if (notes.Count > 0 && notes[0].At < started) { started = notes[0].At; }
+
+    // ⚑ THE PATH IS FOLLOWED, NOT READ OFF THE CLOCK: from where the run is, the next move is the earliest one that
+    //   leaves that state. Two moves made within one instant — a body that goes on at once — are then in the order
+    //   they were made, whichever way their timestamps fall.
+    List<ProcessStay> stays = [];
+    var stay = new ProcessStay { Number = 1, State = first, Label = ProcessWords.LabelOf(states, first), EnteredAt = started, Entered = ProcessWords.Moment(started) };
+    stays.Add(stay);
+    while (moves.Count > 0 && stays.Count < 500) {
+      var next = -1;
+      for (var i = 0; i < moves.Count; i = i + 1) {
+        if (next < 0 && (moves[i].From == stay.State || moves[i].From == null || moves[i].From == "")) { next = i; }
+      }
+      // A move that leaves from somewhere the path is not: taken as it comes, so nothing that happened is left out.
+      if (next < 0) { next = 0; }
+      var move = moves[next];
+      moves.RemoveAt(next);
+      stay.Lasted = ProcessWords.Lasting(move.At - stay.EnteredAt);
+      stay = new ProcessStay { Number = stays.Count + 1, State = move.To!, Label = ProcessWords.LabelOf(states, move.To!), EnteredAt = move.At, Entered = ProcessWords.Moment(move.At) };
+      stays.Add(stay);
+    }
+    // Where the engine says the run is, when its history does not reach there — a process that shows no history, or
+    // a move the history has not told yet.
+    if (this.State != "" && this.MovedAt != null && stay.State != this.State) {
+      stay.Lasted = ProcessWords.Lasting(this.MovedAt! - stay.EnteredAt);
+      stay = new ProcessStay { Number = stays.Count + 1, State = this.State, Label = ProcessWords.LabelOf(states, this.State), EnteredAt = this.MovedAt!, Entered = ProcessWords.Moment(this.MovedAt!) };
+      stays.Add(stay);
+    }
+    stay.Current = true;
+    // Everything else belongs to the state it happened in — the last time the run was there when it did.
+    foreach (var e in others) {
+      StayAt(stays, e.From ?? "", e.At).Moments.Add(new ProcessMoment { At = e.At, When = ProcessWords.Moment(e.At), Said = ProcessWords.Told(e, states), Tone = ProcessWords.ToneOf(e) });
+    }
+    foreach (var note in notes) { StayAt(stays, note.State, note.At).Moments.Add(note.AsMoment()); }
+    foreach (var each in stays) { each.Moments = each.Moments.OrderBy(m => m.At).ToList(); }
+    return stays;
+  }
+
+  /// The stay something that happened in `state` at `at` belongs to: the last time the run was in that state by then —
+  /// the first time it was, when the clock puts it before any; where the run is now, when it was never there.
+  private static ProcessStay StayAt(List<ProcessStay> stays, string state, DateTime at) {
+    var home = stays[stays.Count - 1];
+    var found = false;
+    foreach (var candidate in stays) {
+      if (candidate.State == state && (!found || candidate.EnteredAt <= at)) { home = candidate; found = true; }
+    }
+    return home;
+  }
+
+  /// One run as a line of the list — and, with `stays`, the states it was in.
+  internal ProcessRunCard Card(List<ProcessStay> stays, ProcessBase? process, string? title, bool faulted) {
+    var now = DateTime.UtcNow;
+    var last = stays[stays.Count - 1];
+    var card = new ProcessRunCard {
+      Id = this.Id, Run = this.Run, Workflow = this.Workflow, Process = process == null ? ProcessWords.Worded(this.Workflow) : process!.Name,
+      Title = title ?? "", Readable = title != null, State = last.State, StateLabel = last.Label,
+      StartedAt = stays[0].EnteredAt, Started = stays[0].Entered, Href = PageOf(this.Id),
+    };
+    // SECURITY-INVARIANT(processes-a-run-shows-nothing-of-a-row-its-reader-may-not-read): following processes admits a
+    // reader to the LIST of runs, never to the row a run is about. `TitleOfId` reads that row as the reader and answers
+    // null when it is not theirs; from there the title, the state, the workflow's history and every line said about
+    // the run are left out — a line can be about the row. Showing any of them here leaks a record the app's own rules
+    // keep from this person. Guarded by tests/runs.test.osy
+    // `a_run_about_a_row_the_reader_may_not_read_shows_that_it_exists_and_nothing_of_the_row`.
+    if (title == null) {
+      card.State = "";
+      card.StateLabel = "";
+      card.StartedAt = this.SeenAt;
+      card.Started = ProcessWords.Moment(this.SeenAt);
+      card.Age = ProcessWords.Lasting(now - this.SeenAt);
+      return card;
+    }
+    var ended = false;
+    if (process != null) {
+      foreach (var s in process!.Graph.States) {
+        if (s.Name == last.State && s.IsTerminal) {
+          ended = true;
+          card.Status = s.Outcome == "Success" ? ProcessStatus.Finished : s.Outcome == "Cancel" ? ProcessStatus.Stopped : ProcessStatus.Failed;
+        }
+      }
+    }
+    // A run that was stopped where it stood, or given up, is at no terminal state: the engine said how it ended.
+    if (!ended && this.Standing != ProcessStatus.Running) {
+      card.Status = this.Standing;
+      card.Age = ProcessWords.Lasting((this.EndedAt ?? last.EnteredAt) - card.StartedAt);
+      last.Lasted = ProcessWords.Lasting((this.EndedAt ?? last.EnteredAt) - last.EnteredAt);
+      last.Current = false;
+      return card;
+    }
+    if (ended) {
+      card.Age = ProcessWords.Lasting(last.EnteredAt - card.StartedAt);
+      last.Lasted = "";
+      last.Current = false;
+      return card;
+    }
+    card.Age = ProcessWords.Lasting(now - card.StartedAt);
+    card.InState = ProcessWords.Lasting(now - last.EnteredAt);
+    last.Lasted = card.InState;
+    if (faulted) {
+      card.Status = ProcessStatus.Failed;
+      card.Stuck = true;
+      card.StuckWhy = "A step failed, and the run has not gone on.";
+    } else if (process != null && process!.StuckAfter != null && now - last.EnteredAt > process!.StuckAfter!) {
+      card.Stuck = true;
+      card.StuckWhy = "It has been at " + last.Label + " for " + card.InState + ".";
+    }
+    return card;
+  }
+
+  /// The lines said about a run, in the order they happened. A step's own line carries the moment the step says it
+  /// happened, and is recorded once the step's unit of work has ended — after a line the process says next, in the
+  /// same instant, about what the step came to. So of two lines of one instant, the step's is first.
+  internal List<ProcessNote> Notes() {
+    return ProcessNote.Where(n => n.Run == this).ToList()
+      .OrderBy(n => n.At).ThenBy(n => n.Subject == null ? 1 : 0).ThenBy(n => n.Seq).ToList();
+  }
+
+  /// A run's history as whoever is looking may read it, and whether its last line is a failure nobody handled.
+  internal List<WorkflowAuditEntry> History(ProcessBase? process) {
+    if (process == null || this.Item == null) { return []; }
+    return process!.HistoryOfId(this.Item!).OrderBy(e => e.At).ToList();
+  }
+
+  internal static bool EndedInAFault(List<WorkflowAuditEntry> history) {
+    if (history.Count == 0) { return false; }
+    var last = history[history.Count - 1].Kind;
+    return last == AuditKind.Faulted || last == AuditKind.Orphaned;
+  }
+
+  internal ProcessRunCard Described(bool withCost) {
+    var process = ProcessBase.ForWorkflow(this.Workflow);
+    var title = process == null || this.Item == null ? "" : process!.TitleOfId(this.Item!);
+    var history = title == null ? [] : this.History(process);
+    // What was said about a run can be about its row, so it is read with the row or not at all.
+    List<ProcessNote> notes = title == null ? [] : this.Notes();
+    var card = this.Card(this.Stays(process, history, notes), process, title, EndedInAFault(history));
+    if (withCost) { card.Cost = this.Cost().Words; }
+    return card;
+  }
+
+  /// The kit's row for the run of `workflow` about `item` — the newest, when it ran more than once. Null: nothing was
+  /// ever recorded for one.
+  public static ProcessRun? ForItem(string workflow, Guid item) {
+    return ProcessRun.Where(r => r.Workflow == workflow && r.Item == item).OrderByDescending(r => r.SeenAt).FirstOrDefault();
+  }
+}

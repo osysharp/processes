@@ -1,0 +1,8 @@
+namespace Osysharp.Processes;
+
+/// A way out that every state has — `on Withdraw { goto Withdrawn; }` written once for the whole workflow.
+public class ProcessWayOut {
+  public string Trigger = "";
+  public string To = "";
+  public string ToLabel = "";
+}

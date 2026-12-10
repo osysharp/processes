@@ -1,0 +1,36 @@
+// What each run of a process may spend on models, set for the process.
+namespace Osysharp.Processes;
+
+using Osysharp.Llm;
+
+/// ⭐ THE LIMIT EVERY RUN OF A PROCESS IS HELD TO — `ProcessBudget.Set("Onboarding", 2.00m)`.
+public static class ProcessBudget {
+  // What a run costs, and what it may: every model call made in a workflow's run is charged to that run by
+  // `Osysharp.Llm` itself, and so is every call of the agent work given there — so a run's cost is counted as it
+  // happens, by nobody's hand, and a limit for each run holds all of it.
+
+  /// ⭐ EACH RUN OF A PROCESS MAY SPEND AT MOST THIS on models, in US dollars — "onboarding may spend two dollars a
+  /// supplier". A call that would pass it is refused before it leaves (or steps down to a cheaper model, with
+  /// `LlmOnLimit.StepDown`): agent work stops where it stands with what it did, and the process goes on from there as
+  /// it does from any step that did not finish.
+  ///
+  ///     ProcessBudget.Set("Onboarding", 2.00m);
+  ///
+  /// It is one of the app's model budgets (`Osysharp.Llm`'s `SetBudget`), for whoever manages what models may spend.
+  [Server, Authorize(ManagesModelSpend)]
+  public static void Set(string workflow, decimal perRun, LlmOnLimit onLimit = LlmOnLimit.Stop) {
+    RequireProcess(workflow);
+    SetBudget(RunKind(workflow), "", LlmBudgetWindow.Total, perRun, onLimit);
+  }
+
+  /// Take the limit off the runs of a process. False when it had none.
+  [Server, Authorize(ManagesModelSpend)]
+  public static bool TakeOff(string workflow) { return RemoveBudget(RunKind(workflow), "", LlmBudgetWindow.Total); }
+
+  private static void RequireProcess(string workflow) {
+    if (ProcessBase.ForWorkflow(workflow) == null) {
+      throw new ValidationException($"'{workflow}' is not one of this app's processes. Name the workflow one where the app is configured: "
+        + "`app.Processes = new ProcessesSetup { Processes = [new MyProcess()] };` — its `Workflow` is the workflow's own name.");
+    }
+  }
+}

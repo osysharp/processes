@@ -1,0 +1,44 @@
+// The clock that asks which runs are stuck: one row, made with the first run of a process that says how long is too
+// long, and the workflow that runs on it.
+namespace Osysharp.Processes;
+
+using Osysharp.Workflow;
+
+/// The one row the clock runs on — made with the first run of a process that says how long is too long.
+public entity ProcessWatch {
+  ProcessWatchState State;
+  security {
+    allow read when FollowsProcesses;
+    allow create when IsAuthenticated;
+    deny create except via ProcessRun.Follow;
+  }
+
+  internal static TimeSpan StuckCheckEvery() {
+    var every = App.Setting<ProcessesSetup>().StuckCheckEvery;
+    return every > TimeSpan.Zero ? every : TimeSpan.FromDays(36500);
+  }
+
+  /// Whether the code asking runs on the kit's own clock.
+  internal static bool RunsOnTheClock() { return Workflow.Current?.Workflow == "ProcessClock"; }
+}
+
+/// Every `ProcessWatch.StuckCheckEvery`: the app is told of each run that got stuck since it was last asked.
+public workflow ProcessClock {
+  Tracks    = ProcessWatch.State;
+  Autostart = true;
+  Initial   = Watching;
+
+  event Stop();
+
+  state Watching {
+    subscribe Stop() as Stopping {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Ask(After = ProcessWatch.StuckCheckEvery(), ThenEvery = ProcessWatch.StuckCheckEvery()) { ProcessRun.TellOfStuck(DurableClock.UtcNow); }
+        Unfinished { }
+      }
+    }
+    on Stopping() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}
