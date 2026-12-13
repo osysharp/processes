@@ -53,13 +53,13 @@ public entity ProcessRun {
   /// The same for ONE run — more room for a run that needs it, or less. It overrides the process's own for that run.
   [Server, Authorize(ManagesModelSpend)]
   public void SetSpendLimit(decimal limit, LlmOnLimit onLimit = LlmOnLimit.Stop) {
-    SetBudget(RunKind(this.Workflow), this.Run.ToString(), LlmBudgetWindow.Total, limit, onLimit);
+    LlmBudget.Set(LlmCall.RunKind(this.Workflow), this.Run.ToString(), LlmBudgetWindow.Total, limit, onLimit);
   }
 
   /// The limit one run is held to, in US dollars: its own when it has one, else the one set for every run of its
   /// process. Null: none.
   private decimal? SpendLimit() {
-    var kind = RunKind(this.Workflow);
+    var kind = LlmCall.RunKind(this.Workflow);
     var subject = this.Run.ToString();
     var own = LlmBudget.FirstOrDefault(b => b.Scope == kind && b.Subject == subject && b.Window == LlmBudgetWindow.Total);
     if (own != null) { return own!.LimitMicros / 1000000m; }
@@ -69,7 +69,7 @@ public entity ProcessRun {
 
   /// What a run has spent on models, in US dollars: every model call made in it, and every call of the agent work
   /// given in it. Read from the meter; the reader needs `ReadsModelUsage`.
-  private decimal Spent() { return SpentOn(RunScope(this.Workflow, this.Run)); }
+  private decimal Spent() { return ModelCall.SpentOn(LlmCall.RunScope(this.Workflow, this.Run)); }
 
   /// The same, with every run it started from its own body, and theirs.
   private decimal SpentWithStarted() {

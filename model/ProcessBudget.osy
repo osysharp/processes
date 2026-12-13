@@ -16,16 +16,16 @@ public static class ProcessBudget {
   ///
   ///     ProcessBudget.Set("Onboarding", 2.00m);
   ///
-  /// It is one of the app's model budgets (`Osysharp.Llm`'s `SetBudget`), for whoever manages what models may spend.
+  /// It is one of the app's model budgets (`Osysharp.Llm`'s `LlmBudget.Set`), for whoever manages what models may spend.
   [Server, Authorize(ManagesModelSpend)]
   public static void Set(string workflow, decimal perRun, LlmOnLimit onLimit = LlmOnLimit.Stop) {
     RequireProcess(workflow);
-    SetBudget(RunKind(workflow), "", LlmBudgetWindow.Total, perRun, onLimit);
+    LlmBudget.Set(LlmCall.RunKind(workflow), "", LlmBudgetWindow.Total, perRun, onLimit);
   }
 
   /// Take the limit off the runs of a process. False when it had none.
   [Server, Authorize(ManagesModelSpend)]
-  public static bool TakeOff(string workflow) { return RemoveBudget(RunKind(workflow), "", LlmBudgetWindow.Total); }
+  public static bool TakeOff(string workflow) { return LlmBudget.Withdraw(LlmCall.RunKind(workflow), "", LlmBudgetWindow.Total); }
 
   private static void RequireProcess(string workflow) {
     if (ProcessBase.ForWorkflow(workflow) == null) {

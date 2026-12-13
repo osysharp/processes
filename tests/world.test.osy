@@ -29,7 +29,7 @@ principal Pia   => Person.Single(p => p.Email == "pia@northlight.example");
 
 /// The model writes one line, and says it used 1000 tokens in and 200 out: 0.2 cents.
 void TheModelWritesALine() {
-  ScriptedAnswer.Stub((model, request) => Scripted.Text("Two sisters drive a salt truck across a drying lake.", 1000, 200));
+  ScriptedModel.AnswerFor.Stub((model, request) => Scripted.Text("Two sisters drive a salt truck across a drying lake.", 1000, 200));
 }
 
 /// Take a film in and let its process run as far as it goes by itself. Answers the film's id.
