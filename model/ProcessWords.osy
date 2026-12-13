@@ -38,7 +38,7 @@ public static class ProcessWords {
   /// US dollars as a person reads them: to the cent, or — below a cent — to four places.
   internal static string Money(decimal dollars) { return "$" + (dollars != 0 && dollars < 0.01m ? dollars.ToString("0.0000") : dollars.ToString("0.00")); }
 
-  private static string PersonName(Guid? principal) {
+  private static string ActorName(Guid? principal) {
     if (principal == null) { return ""; }
     var p = Principal.FirstOrDefault(x => x.Id == principal);
     if (p == null) { return ""; }
@@ -59,7 +59,7 @@ public static class ProcessWords {
 
   /// What one line of a workflow's history says, in a sentence.
   internal static string Told(WorkflowAuditEntry e, List<WorkflowStateInfo> states) {
-    var who = PersonName(e.Actor);
+    var who = ActorName(e.Actor);
     var slot = e.Slot == null || e.Slot == "" ? "" : Worded(e.Slot!).ToLower();
     var because = e.Message == null || e.Message == "" ? "" : ": " + e.Message!;
     if (e.Kind == AuditKind.Transitioned) { return "Moved to " + LabelOf(states, e.To ?? "") + (who == "" ? "" : ", by " + who) + "."; }

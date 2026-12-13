@@ -7,7 +7,7 @@ app Festival {
   tests "**/*.test.osy";
   use Osysharp.Processes@2;
   use Osysharp.Llm@4;
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   use Osysharp.Workflow;
   use Osysharp.Diagrams@0;
   use Osysharp.Ui;

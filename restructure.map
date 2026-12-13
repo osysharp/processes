@@ -15,7 +15,7 @@ Osysharp.Processes.Matches -> Osysharp.Processes.ProcessLook.Matches
 Osysharp.Processes.Moment -> Osysharp.Processes.ProcessWords.Moment
 Osysharp.Processes.MomentOf -> Osysharp.Processes.ProcessNote.AsMoment
 Osysharp.Processes.Money -> Osysharp.Processes.ProcessWords.Money
-Osysharp.Processes.NameOf -> Osysharp.Processes.ProcessWords.PersonName
+Osysharp.Processes.NameOf -> Osysharp.Processes.ProcessWords.ActorName
 Osysharp.Processes.NoteOnProcessRun -> Osysharp.Processes.ProcessRun.Relay
 Osysharp.Processes.NotesOf -> Osysharp.Processes.ProcessRun.Notes
 Osysharp.Processes.PercentOf -> Osysharp.Processes.ProcessLook.Percent
